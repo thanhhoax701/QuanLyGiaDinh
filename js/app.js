@@ -1131,7 +1131,7 @@ $('transactionForm').addEventListener('submit', event => {
     category: $('txCategory').value,
     person: $('txPerson').value,
     fund: $('txFund').value,
-    note: $('txNote').value.trim(),
+    note: '',
     details: $('txDetails').value.trim()
   };
   if (!transaction.title || !transaction.amount || transaction.amount < 1) return;

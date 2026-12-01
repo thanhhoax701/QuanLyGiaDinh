@@ -149,7 +149,7 @@
             <div class="panel-title top-gap">
               <div>
                 <h2>Lịch sử xóa nợ</h2>
-                <p>Các khoản thanh toán trong tháng đang chọn</p>
+                <p>Tất cả khoản thanh toán, nhóm theo tháng</p>
               </div>
               <span class="eyebrow" id="debtPaymentHistoryTotal">0 lần · 0 ₫</span>
             </div>
@@ -436,29 +436,24 @@
                 <option value="Chồng">Tks Hòe</option>
               </select>
             </div>
-            <div class="field">
-              <label>Nguồn tiền *</label
-              ><select id="txFund">
-                <option>Tiền chung</option>
-                <option>Lương vợ</option>
-                <option>Lương chồng</option>
-                <option>Tiền tiết kiệm</option>
-                <option>Nguồn khác</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>Ghi chú</label
-              ><input
-                id="txNote"
-                placeholder="Ví dụ: mua ở chợ, có hóa đơn..."
-              />
-            </div>
-            <div class="field span-2">
-              <label>Ghi chú chi tiết</label
-              ><textarea
-                id="txDetails"
-                placeholder="Thêm thông tin về giao dịch..."
-              ></textarea>
+            <div class="transaction-fund-note-row">
+              <div class="field">
+                <label>Nguồn tiền *</label
+                ><select id="txFund">
+                  <option>Tiền chung</option>
+                  <option>Lương vợ</option>
+                  <option>Lương chồng</option>
+                  <option>Tiền tiết kiệm</option>
+                  <option>Nguồn khác</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Ghi chú chi tiết</label
+                ><input
+                  id="txDetails"
+                  placeholder="Ví dụ: mua ở chợ, có hóa đơn..."
+                />
+              </div>
             </div>
           </div>
           <div class="modal-actions">

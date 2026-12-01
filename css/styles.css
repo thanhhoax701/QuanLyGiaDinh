@@ -579,6 +579,13 @@ td {
   gap: 0 14px
 }
 
+.transaction-fund-note-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px
+}
+
 .span-2 {
   grid-column: span 2
 }
@@ -832,6 +839,16 @@ td {
   overflow: hidden
 }
 
+.report-day:has(.mobile-transaction-details[open]) {
+  position: relative;
+  z-index: 1;
+  overflow: visible
+}
+
+.report-day .table-wrap:has(.mobile-transaction-details[open]) {
+  overflow: visible
+}
+
 .report-day>summary {
   display: flex;
   align-items: center;
@@ -891,6 +908,20 @@ td {
 
 .report-day .empty {
   padding: 20px
+}
+
+.debt-payment-month-row th {
+  padding: 10px 12px;
+  background: #f7faff;
+  color: var(--navy);
+  text-align: left
+}
+
+.debt-payment-month-row th span:last-child {
+  float: right;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500
 }
 
 @media(max-width:680px) {
@@ -1136,7 +1167,58 @@ td {
 }
 
 .mobile-transaction-details {
+  position: relative;
+  display: block;
+  margin-top: 5px;
+  font-size: 12px
+}
+
+.mobile-transaction-details[open] {
+  z-index: 20
+}
+
+.mobile-transaction-details.no-notes {
   display: none
+}
+
+.transaction-detail-responsive {
+  display: none
+}
+
+.mobile-transaction-details summary {
+  width: max-content;
+  color: var(--blue);
+  cursor: pointer
+}
+
+.mobile-transaction-details[open] summary {
+  margin-bottom: 0
+}
+
+.mobile-transaction-info {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(60vh, 360px);
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 16%);
+  color: var(--muted)
+}
+
+.mobile-transaction-info strong {
+  color: var(--text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  white-space: pre-line
 }
 
 [hidden] {
@@ -1202,7 +1284,7 @@ td {
   }
 
   .mobile-transaction-details[open] summary {
-    margin-bottom: 8px
+    margin-bottom: 0
   }
 
   .mobile-transaction-info {
@@ -2121,6 +2203,19 @@ td {
 }
 
 @media(max-width:900px) {
+  #page-reports .transaction-detail-responsive {
+    display: initial
+  }
+
+  #page-reports .mobile-transaction-info {
+    right: 0;
+    left: auto
+  }
+
+  #page-reports .mobile-transaction-details.no-notes {
+    display: block
+  }
+
   #page-reports>.panel>.table-wrap {
     overflow-x: visible
   }
@@ -2190,7 +2285,7 @@ td {
   }
 
   #page-reports .mobile-transaction-details[open] summary {
-    margin-bottom: 8px
+    margin-bottom: 0
   }
 
   #page-reports .mobile-transaction-info {
@@ -2395,7 +2490,7 @@ main {
   }
 
   #page-reports .mobile-transaction-details[open] summary {
-    margin-bottom: 7px
+    margin-bottom: 0
   }
 
   #page-reports .mobile-transaction-info {
@@ -2542,6 +2637,21 @@ main {
     border: 1px solid var(--line);
     border-radius: 10px;
     background: #fff
+  }
+
+  #page-reports .debt-payment-history tbody tr.debt-payment-month-row {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent
+  }
+
+  #page-reports .debt-payment-history tbody tr.debt-payment-month-row th {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 4px;
+    background: transparent
   }
 
   #page-reports .debt-payment-history tbody td {

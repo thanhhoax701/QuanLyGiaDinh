@@ -93,21 +93,33 @@ function renderMonthlyReport(transactions) {
         const endingBalance = dailyLimit.debtTotal, endingBalanceLabel = endingBalance > 0 ? `Nợ cuối ${money(endingBalance)}` : `Dư cuối ${money(Math.abs(endingBalance))}`;
         const debtPaymentTooltip = dailyLimit.paid > 0 ? ` title="Đã xóa nợ: ${money(dailyLimit.paid)}"` : '';
         const endingBalanceClass = `report-day-debt-total${dailyLimit.paid > 0 ? ' has-debt-payment' : ''}${endingBalance <= 0 ? ' has-daily-surplus' : ''}`;
-        return `<tr class="report-day-row"><td colspan="7"><details class="report-day"><summary><span class="report-day-date">${date}</span><span class="report-day-count">${daily.length} giao dịch</span><span class="report-day-total"><span class="report-day-spent">Chi ngày ${money(dailyLimit.spent)}</span><span class="report-day-daily-debt">Nợ ngày ${money(dailyLimit.dailyDebt)}</span><span class="report-day-remaining">Dư của ngày ${money(dailyLimit.remaining)}</span><span class="${endingBalanceClass}"${debtPaymentTooltip}>${endingBalanceLabel}</span></span></summary><div class="table-wrap"><table><thead><tr><th>Ngày giờ</th><th>Nội dung</th><th>Danh mục</th><th>Số tiền</th><th>Người thực hiện</th><th>Nguồn tiền</th><th>Thao tác</th></tr></thead><tbody>${daily.length ? renderRows(daily, { mobileDetails: true }) : '<tr><td colspan="7" class="empty">Không có giao dịch trong ngày này.</td></tr>'}</tbody></table></div></details></td></tr>`;
+        return `<tr class="report-day-row"><td colspan="7"><details class="report-day"><summary><span class="report-day-date">${date}</span><span class="report-day-count">${daily.length} giao dịch</span><span class="report-day-total"><span class="report-day-spent">Chi ngày ${money(dailyLimit.spent)}</span><span class="report-day-daily-debt">Nợ ngày ${money(dailyLimit.dailyDebt)}</span><span class="${endingBalanceClass}"${debtPaymentTooltip}>${endingBalanceLabel}</span></span></summary><div class="table-wrap"><table><thead><tr><th>Ngày giờ</th><th>Nội dung</th><th>Danh mục</th><th>Số tiền</th><th>Người thực hiện</th><th>Nguồn tiền</th><th>Thao tác</th></tr></thead><tbody>${daily.length ? renderRows(daily, { showDetails: true }) : '<tr><td colspan="7" class="empty">Không có giao dịch trong ngày này.</td></tr>'}</tbody></table></div></details></td></tr>`;
     }).join('') || '<tr><td colspan="7" class="empty">Không có ngày phù hợp bộ lọc.</td></tr>';
-    renderDebtPaymentHistory(transactions, reportMonth);
+    renderDebtPaymentHistory(transactions);
 }
 
-function renderDebtPaymentHistory(transactions, reportMonth) {
+function renderDebtPaymentHistory(transactions) {
     const payments = transactions
-        .filter(transaction => transaction.type === 'debtPayment' && (!reportMonth || monthKey(txDate(transaction)) === reportMonth))
+        .filter(transaction => transaction.type === 'debtPayment')
         .sort((a, b) => b.date.localeCompare(a.date));
     const balances = calculateDebtPaymentBalances(transactions);
     $('debtPaymentHistoryTotal').textContent = `${payments.length} lần · ${money(sum(payments))}`;
-    $('debtPaymentHistoryRows').innerHTML = payments.length ? payments.map(payment => {
-        const date = dateKey(txDate(payment)).split('-').reverse().join('/');
-        return `<tr><td>${date}</td><td class="amount debt-payment">${money(payment.amount)}</td><td>${money(balances.get(payment) || 0)}</td><td>${payment.note ? escapeHTML(payment.note) : '—'}</td><td><div class="actions"><button class="icon-btn delete" title="Xóa khoản xóa nợ" aria-label="Xóa khoản xóa nợ" data-delete="${escapeHTML(payment.id)}">⌫</button></div></td></tr>`;
-    }).join('') : '<tr><td colspan="5" class="empty">Chưa có khoản xóa nợ trong tháng này.</td></tr>';
+    const monthlyPayments = new Map();
+    payments.forEach(payment => {
+        const month = monthKey(txDate(payment));
+        if (!monthlyPayments.has(month)) monthlyPayments.set(month, []);
+        monthlyPayments.get(month).push(payment);
+    });
+    $('debtPaymentHistoryRows').innerHTML = payments.length ? [...monthlyPayments].map(([month, monthPayments]) => {
+        const [year, monthNumber] = month.split('-');
+        const monthLabel = `Tháng ${Number(monthNumber)}/${year}`;
+        const monthHeader = `<tr class="debt-payment-month-row"><th colspan="5" scope="rowgroup"><span>${monthLabel}</span><span>${monthPayments.length} lần · ${money(sum(monthPayments))}</span></th></tr>`;
+        const paymentRows = monthPayments.map(payment => {
+            const date = dateKey(txDate(payment)).split('-').reverse().join('/');
+            return `<tr><td>${date}</td><td class="amount debt-payment">${money(payment.amount)}</td><td>${money(balances.get(payment) || 0)}</td><td>${payment.note ? escapeHTML(payment.note) : '—'}</td><td><div class="actions"><button class="icon-btn delete" title="Xóa khoản xóa nợ" aria-label="Xóa khoản xóa nợ" data-delete="${escapeHTML(payment.id)}">⌫</button></div></td></tr>`;
+        }).join('');
+        return monthHeader + paymentRows;
+    }).join('') : '<tr><td colspan="5" class="empty">Chưa có khoản xóa nợ nào.</td></tr>';
 }
 
 function renderFunds(transactions) { const defaults = ['Tiền chung', 'Lương vợ', 'Lương chồng', 'Tiền tiết kiệm', 'Nguồn khác'], funds = [...new Set([...defaults, ...transactions.map(t => t.fund)])]; $('fundList').innerHTML = funds.map((f, i) => { const list = transactions.filter(t => t.fund === f), net = sum(incomes(list)) - sum(expenses(list)); return `<div class="category-row"><span class="dot" style="background:${COLORS[i % COLORS.length]}"></span><span class="cat-name">${f}<div class="eyebrow">${list.length} giao dịch</div></span><span class="cat-amount ${net < 0 ? 'red' : 'green'}">${money(net)}<div class="cat-percent">Thu trừ chi đã ghi</div></span></div>` }).join(''); }
