@@ -2648,10 +2648,17 @@ main {
 
   #page-reports .debt-payment-history tbody tr.debt-payment-month-row th {
     display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
     gap: 8px;
     padding: 8px 4px;
     background: transparent
+  }
+
+  #page-reports .debt-payment-history tbody tr.debt-payment-month-row th span:last-child {
+    float: none;
+    white-space: nowrap
   }
 
   #page-reports .debt-payment-history tbody td {
