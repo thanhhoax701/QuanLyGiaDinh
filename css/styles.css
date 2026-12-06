@@ -1683,6 +1683,10 @@ td {
   overflow-wrap: anywhere
 }
 
+.gift-mobile-label {
+  display: none
+}
+
 .gift-table th:last-child,
 .gift-table td:last-child {
   width: 96px
@@ -3080,15 +3084,81 @@ main {
 
   .gift-subpanel .table-wrap {
     max-width: 100%;
-    overflow-x: auto
+    overflow: visible
   }
 
-  .gift-table {
-    min-width: 620px
+  .gift-table,
+  .gift-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0
   }
 
-  .gift-product-table {
-    min-width: 700px
+  .gift-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap
+  }
+
+  .gift-table tbody {
+    display: grid;
+    gap: 10px
+  }
+
+  .gift-table tbody tr {
+    display: block;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff
+  }
+
+  .gift-table tbody td {
+    display: flex;
+    width: auto;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 2px;
+    border-bottom: 1px solid #eef2f7;
+    text-align: right
+  }
+
+  .gift-table tbody td:last-child {
+    width: auto;
+    border-bottom: 0
+  }
+
+  .gift-table tbody td:empty {
+    display: none
+  }
+
+  .gift-table tbody td.empty {
+    display: block;
+    width: auto;
+    border-bottom: 0;
+    text-align: center
+  }
+
+  .gift-mobile-label {
+    display: block;
+    flex: 0 0 84px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-align: left
+  }
+
+  .gift-table td.empty .gift-mobile-label {
+    display: none
+  }
+
+  .gift-table tbody .actions {
+    flex-wrap: nowrap;
+    gap: 4px
   }
 
   .nav {

@@ -41,11 +41,11 @@ export function renderGiftLists(list, ready) {
       const entryActions = income ? renderActions('entry', entry.id, ready) : '';
       const amount = `${income ? '+' : '−'}${money(entry.amount)}`;
       return `<tr>
-        <td>${escapeHTML(String(entry.date || '').split('-').reverse().join('/'))}</td>
-        <td>${escapeHTML(entry.title)}</td>
-        <td><span class="gift-type-tag ${income ? 'income' : 'expense'}">${income ? 'Thu' : 'Chi'}</span></td>
-        <td class="amount ${income ? 'green' : 'red'}">${amount}</td>
-        <td>${entryActions}</td>
+        <td><span class="gift-mobile-label">Ngày</span>${escapeHTML(String(entry.date || '').split('-').reverse().join('/'))}</td>
+        <td><span class="gift-mobile-label">Nội dung</span>${escapeHTML(entry.title)}</td>
+        <td><span class="gift-mobile-label">Loại</span><span class="gift-type-tag ${income ? 'income' : 'expense'}">${income ? 'Thu' : 'Chi'}</span></td>
+        <td class="amount ${income ? 'green' : 'red'}"><span class="gift-mobile-label">Số tiền</span>${amount}</td>
+        <td>${income ? '<span class="gift-mobile-label">Thao tác</span>' : ''}${entryActions}</td>
       </tr>`;
     }).join('')
     : '<tr><td class="empty" colspan="5">Chưa có khoản thu chi nào.</td></tr>';
@@ -54,11 +54,11 @@ export function renderGiftLists(list, ready) {
       const subtotal = money(Number(product.quantity) * Number(product.unitPrice));
       const actions = renderActions('product', product.id, ready);
       return `<tr>
-        <td><strong>${escapeHTML(product.name)}</strong></td>
-        <td>${escapeHTML(product.quantity)} ${escapeHTML(product.unit || 'món')}</td>
-        <td>${money(product.unitPrice)}</td>
-        <td>${subtotal}</td>
-        <td>${actions}</td>
+        <td><span class="gift-mobile-label">Sản phẩm</span><strong>${escapeHTML(product.name)}</strong></td>
+        <td><span class="gift-mobile-label">Số lượng</span>${escapeHTML(product.quantity)} ${escapeHTML(product.unit || 'món')}</td>
+        <td><span class="gift-mobile-label">Đơn giá</span>${money(product.unitPrice)}</td>
+        <td><span class="gift-mobile-label">Tạm tính</span>${subtotal}</td>
+        <td><span class="gift-mobile-label">Thao tác</span>${actions}</td>
       </tr>`;
     }).join('')
     : '<tr><td class="empty" colspan="5">Chưa có sản phẩm nào.</td></tr>';
