@@ -182,8 +182,8 @@ export function writeGiftBasketChanges(baskets) {
   return giftBasketRecords.writeChanges(baskets);
 }
 
-export function removeGiftBasket(id) {
-  return giftBasketRecords.removeRecords([id]);
+export function replaceGiftBaskets(baskets) {
+  return giftBasketRecords.replace(baskets);
 }
 
 export function observeMergedContributionMonthGroups(callback, onError) {
