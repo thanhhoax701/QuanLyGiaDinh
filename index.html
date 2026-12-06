@@ -81,6 +81,7 @@
         <nav class="nav" id="nav">
           <button class="active" data-page="reports"><span>▥</span>Báo cáo tháng</button>
           <button data-page="gold"><span>◈</span>Quỹ vàng</button>
+          <button data-page="gifts"><span>🎁</span>Quà Tết</button>
           <button data-page="funds"><span>▱</span>Nguồn tiền</button>
           <button data-page="settings"><span>⚙</span>Cài đặt</button>
         </nav>
@@ -348,6 +349,88 @@
             </p>
           </div>
         </section>
+        <section class="page" id="page-gifts">
+          <div class="panel">
+            <div class="panel-title gift-page-header">
+              <div>
+                <h2>Quà Tết</h2>
+                <p>Quản lý 5 giỏ chính, chi phí và danh sách sản phẩm chuẩn bị gói quà</p>
+              </div>
+              <button class="btn" id="giftAddBasket" type="button" disabled>＋ Thêm giỏ</button>
+            </div>
+            <div class="gift-summary-grid">
+              <article class="gift-summary-card gift-summary-income">
+                <span class="eyebrow">TỔNG THU</span>
+                <strong id="giftTotalIncome">0 ₫</strong>
+              </article>
+              <article class="gift-summary-card gift-summary-expense">
+                <span class="eyebrow">TỔNG CHI</span>
+                <strong id="giftTotalExpense">0 ₫</strong>
+              </article>
+              <article class="gift-summary-card gift-summary-products">
+                <span class="eyebrow">TỔNG GIÁ SẢN PHẨM</span>
+                <strong id="giftTotalProducts">0 ₫</strong>
+              </article>
+              <article class="gift-summary-card gift-summary-balance">
+                <span class="eyebrow">SỐ DƯ TỔNG 5 GIỎ</span>
+                <strong id="giftTotalBalance">0 ₫</strong>
+                <span class="gift-balance-state" id="giftTotalBalanceStatus">Dư</span>
+              </article>
+            </div>
+            <div class="gift-basket-grid" id="giftBasketCards" aria-live="polite"></div>
+            <section class="gift-detail" id="giftBasketDetail" hidden>
+              <div class="panel-title gift-detail-header">
+                <div>
+                  <h2 id="giftSelectedBasketName">Chi tiết giỏ</h2>
+                  <p id="giftSelectedBasketSummary"></p>
+                  <p class="gift-report-source" id="giftReportSurplusHint" hidden></p>
+                </div>
+                <div class="gift-detail-actions">
+                  <button class="btn secondary" id="giftImportReportSurplus" type="button" disabled>＋ Cộng tiền dư từ báo cáo</button>
+                  <button class="btn secondary" id="giftAddIncome" type="button" disabled>＋ Thêm khoản Thu</button>
+                  <button class="btn secondary" id="giftAddExpense" type="button" disabled>＋ Ghi khoản chi</button>
+                  <button class="btn secondary" id="giftAddProduct" type="button" disabled>＋ Thêm sản phẩm</button>
+                </div>
+              </div>
+              <div class="gift-content-grid">
+                <section class="gift-subpanel">
+                  <div class="panel-title">
+                    <div>
+                      <h3>Sổ thu chi</h3>
+                      <p>Các khoản thu và chi của giỏ đang chọn</p>
+                    </div>
+                    <span class="eyebrow" id="giftEntryCount">0 giao dịch</span>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="gift-table">
+                      <thead>
+                        <tr><th>Ngày</th><th>Nội dung</th><th>Loại</th><th>Số tiền</th><th>Thao tác</th></tr>
+                      </thead>
+                      <tbody id="giftEntryRows"></tbody>
+                    </table>
+                  </div>
+                </section>
+                <section class="gift-subpanel">
+                  <div class="panel-title">
+                    <div>
+                      <h3>Sản phẩm gói quà</h3>
+                      <p id="giftProductTotal">Tổng giá dự kiến: 0 ₫</p>
+                    </div>
+                    <span class="eyebrow" id="giftProductCount">0 sản phẩm</span>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="gift-table gift-product-table">
+                      <thead>
+                        <tr><th>Sản phẩm</th><th>Số lượng</th><th>Đơn giá</th><th>Tạm tính</th><th>Thao tác</th></tr>
+                      </thead>
+                      <tbody id="giftProductRows"></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </section>
+          </div>
+        </section>
         <section class="page" id="page-settings">
           <div class="panel">
             <div class="panel-title">
@@ -495,6 +578,15 @@
             <button class="btn" id="goldPurchaseSubmit" type="submit" disabled>Lưu giao dịch</button>
           </div>
         </form>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="giftModalBackdrop">
+      <div class="modal gift-modal" role="dialog" aria-modal="true" aria-labelledby="giftModalTitle">
+        <div class="modal-head">
+          <h2 id="giftModalTitle">Quà Tết</h2>
+          <button class="close" id="closeGiftModal" type="button" aria-label="Đóng">✕</button>
+        </div>
+        <form id="giftModalForm"></form>
       </div>
     </div>
     <div class="modal-backdrop" id="goldAdjustmentBackdrop">

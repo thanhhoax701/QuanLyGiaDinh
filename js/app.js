@@ -1,15 +1,18 @@
 import { $, currentMonth, dateKey, clearLegacyLocalData } from './modules/data.js';
-import { observeAuth, login, loginWithGoogle, loginWithGoogleRedirect, completeGoogleRedirect, logout, sendPasswordReset, observeTransactions, writeTransactions, observeGoldPurchases, writeGoldPurchases, observeGoldContributions, writeGoldContributionChanges, removeGoldContribution, observeMergedContributionMonthGroups, writeMergedContributionMonthGroups, observeHouseholdSettings, writeHouseholdSettings } from './modules/firebase.js';
-import { getDailyLimitDebtBalance, renderReports } from './modules/reports.js';
+import { observeAuth, login, loginWithGoogle, loginWithGoogleRedirect, completeGoogleRedirect, logout, sendPasswordReset, observeTransactions, writeTransactions, observeGoldPurchases, writeGoldPurchases, observeGoldContributions, writeGoldContributionChanges, removeGoldContribution, observeGiftBaskets, writeGiftBasketChanges, removeGiftBasket, observeMergedContributionMonthGroups, writeMergedContributionMonthGroups, observeHouseholdSettings, writeHouseholdSettings } from './modules/firebase.js';
+import { getDailyLimitDebtBalance, getDailyLimitNetBalance, renderReports } from './modules/reports.js';
 import { getFilteredTransactions } from './modules/transactions.js';
 import { getMergedContributionMonthGroups, getVisibleContributionColumns, renderGoldFund, saveMergedContributionMonthGroups, saveVisibleContributionColumns } from './modules/gold.js';
 import { openModal, closeModal, fillCategories } from './modules/modal.js';
 import { initNavigation } from './modules/navigation.js';
 import { exportMonthlyReport, readTransactionsFile } from './modules/excel.js';
+import { closeGiftForm, openGiftForm, renderGiftBaskets } from './modules/gifts.js';
 
 let transactions = [];
 let goldPurchases = [];
 let goldContributions = [];
+let giftBaskets = [];
+let selectedGiftBasketId = '';
 let cloudReady = false;
 let goldCloudReady = false;
 let goldContributionsCloudReady = false;
@@ -17,10 +20,14 @@ let householdSettingsCloudReady = false;
 let stopTransactionListener;
 let stopGoldPurchaseListener;
 let stopGoldContributionListener;
+let stopGiftBasketListener;
 let stopMergedContributionGroupsListener;
 let stopHouseholdSettingsListener;
 let mergedContributionGroupsCloudReady = false;
 let editingGoldPurchaseId = null;
+let giftBasketsCloudReady = false;
+let giftSurplusImportInProgress = false;
+const GIFT_FIRST_BASKET_ID = 'gift-basket-1';
 const goldContributionColumnPicker = $('goldContributionColumnPicker');
 const visibleContributionColumns = getVisibleContributionColumns();
 goldContributionColumnPicker.querySelectorAll('[data-contribution-column-toggle]').forEach(input => {
@@ -30,6 +37,11 @@ goldContributionColumnPicker.querySelectorAll('[data-contribution-column-toggle]
 function render() {
   renderReports(transactions);
   renderGoldFund(goldPurchases, goldContributions, goldContributionsCloudReady);
+  renderGiftBaskets(giftBaskets, selectedGiftBasketId, giftBasketsCloudReady, getCurrentReportNetBalance());
+}
+
+function getCurrentReportNetBalance() {
+  return getDailyLimitNetBalance(transactions, dateKey(new Date()));
 }
 
 function sameRecords(current, incoming) {
@@ -170,6 +182,207 @@ async function persistGoldContributions(contributions) {
     const reason = error.code || error.message || 'không rõ nguyên nhân';
     toast(`Lưu Firebase thất bại (${reason}); thay đổi chưa được lưu.`);
   }
+}
+
+function giftId() {
+  return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function defaultGiftBaskets() {
+  return Array.from({ length: 5 }, (_, index) => ({
+    id: `gift-basket-${index + 1}`,
+    name: `Giỏ quà ${index + 1}`,
+    products: [],
+    entries: []
+  }));
+}
+
+function decodeGiftBaskets(value) {
+  if (value === null) return [];
+  if (!Array.isArray(value) || value.some(basket =>
+    !basket || typeof basket !== 'object' || typeof basket.id !== 'string' || typeof basket.name !== 'string'
+    || (basket.products !== undefined && (!Array.isArray(basket.products) || basket.products.some(product =>
+      !product || typeof product !== 'object' || typeof product.id !== 'string' || typeof product.name !== 'string'
+    )))
+    || (basket.entries !== undefined && (!Array.isArray(basket.entries) || basket.entries.some(entry =>
+      !entry || typeof entry !== 'object' || typeof entry.id !== 'string' || typeof entry.title !== 'string'
+    )))
+  )) {
+    throw new Error('Dữ liệu giỏ quà trên Firebase không hợp lệ.');
+  }
+  return value.map(basket => ({
+    ...basket,
+    products: Array.isArray(basket.products) ? basket.products : [],
+    entries: Array.isArray(basket.entries) ? basket.entries : []
+  }));
+}
+
+async function saveGiftBasket(basket, message) {
+  if (!giftBasketsCloudReady) {
+    toast('Firebase chưa sẵn sàng; thay đổi giỏ quà chưa được lưu. Vui lòng thử lại sau.');
+    return false;
+  }
+  try {
+    await writeGiftBasketChanges([basket]);
+    const existing = giftBaskets.some(item => item.id === basket.id);
+    giftBaskets = existing
+      ? giftBaskets.map(item => item.id === basket.id ? basket : item)
+      : [...giftBaskets, basket];
+    selectedGiftBasketId = basket.id;
+    renderGiftBaskets(giftBaskets, selectedGiftBasketId, giftBasketsCloudReady, getCurrentReportNetBalance());
+    if (message) toast(message);
+    return true;
+  } catch (error) {
+    console.error('Không thể lưu giỏ quà Tết lên Firebase:', error);
+    toast(error.code === 'PERMISSION_DENIED'
+      ? 'Firebase từ chối quyền ghi giỏ quà Tết. Kiểm tra Database Rules.'
+      : 'Lưu giỏ quà Tết thất bại. Kiểm tra kết nối rồi thử lại.');
+    return false;
+  }
+}
+
+async function removeGiftBasketRecord(id) {
+  if (!giftBasketsCloudReady) {
+    toast('Firebase chưa sẵn sàng; thay đổi giỏ quà chưa được lưu. Vui lòng thử lại sau.');
+    return;
+  }
+  try {
+    await removeGiftBasket(id);
+    giftBaskets = giftBaskets.filter(basket => basket.id !== id);
+    if (selectedGiftBasketId === id) selectedGiftBasketId = giftBaskets[0]?.id || '';
+    renderGiftBaskets(giftBaskets, selectedGiftBasketId, giftBasketsCloudReady, getCurrentReportNetBalance());
+    toast('Đã xóa giỏ quà');
+  } catch (error) {
+    console.error('Không thể xóa giỏ quà Tết khỏi Firebase:', error);
+    toast(error.code === 'PERMISSION_DENIED'
+      ? 'Firebase từ chối quyền xóa giỏ quà Tết. Kiểm tra Database Rules.'
+      : 'Xóa giỏ quà thất bại. Kiểm tra kết nối rồi thử lại.');
+  }
+}
+
+async function addReportSurplusToGiftBasket() {
+  if (giftSurplusImportInProgress) return;
+  if (!cloudReady || !giftBasketsCloudReady) {
+    toast('Dữ liệu báo cáo hoặc giỏ quà chưa sẵn sàng. Vui lòng thử lại sau.');
+    return;
+  }
+  const basket = giftBasketById(selectedGiftBasketId);
+  if (!basket) {
+    toast('Hãy chọn giỏ nhận tiền dư từ Báo cáo tháng.');
+    return;
+  }
+  const reportNetBalance = getCurrentReportNetBalance();
+  const reportSurplus = Math.max(-reportNetBalance, 0);
+  const previouslyCredited = Math.max(
+    ...giftBaskets.map(item => Math.max(Number(item.reportSurplusCredited) || 0, 0)),
+    0
+  );
+  const amount = Math.max(reportSurplus - previouslyCredited, 0);
+  if (!amount) {
+    toast(reportNetBalance > 0
+      ? 'Báo cáo tháng đang nợ; hiện chưa có tiền dư để cộng vào giỏ.'
+      : 'Chưa có khoản dư mới từ Báo cáo tháng để cộng vào giỏ.');
+    return;
+  }
+  if (!confirm(`Cộng ${new Intl.NumberFormat('vi-VN').format(amount)} ₫ tiền dư từ Báo cáo tháng vào ${basket.name}?`)) return;
+
+  giftSurplusImportInProgress = true;
+  $('giftImportReportSurplus').disabled = true;
+  const creditMarkerBasket = giftBasketById(GIFT_FIRST_BASKET_ID);
+  const updatedBasket = {
+    ...basket,
+    ...(!creditMarkerBasket || basket.id === GIFT_FIRST_BASKET_ID
+      ? { reportSurplusCredited: reportSurplus }
+      : {}),
+    entries: [...basket.entries, {
+      id: `report-surplus-${reportSurplus}`,
+      date: dateKey(new Date()),
+      type: 'income',
+      title: 'Tiền dư từ Báo cáo tháng',
+      amount,
+      source: 'monthly-report-surplus'
+    }]
+  };
+  const updatedCreditMarker = creditMarkerBasket && creditMarkerBasket.id !== basket.id
+    ? { ...creditMarkerBasket, reportSurplusCredited: reportSurplus }
+    : undefined;
+  const giftBasketUpdates = updatedCreditMarker
+    ? [updatedBasket, updatedCreditMarker]
+    : [updatedBasket];
+  try {
+    await writeGiftBasketChanges(giftBasketUpdates);
+    giftBaskets = giftBaskets.map(item => giftBasketUpdates.find(update => update.id === item.id) || item);
+    renderGiftBaskets(giftBaskets, selectedGiftBasketId, giftBasketsCloudReady, reportNetBalance);
+    toast(`Đã cộng ${new Intl.NumberFormat('vi-VN').format(amount)} ₫ vào ${basket.name}.`);
+  } catch (error) {
+    console.error('Không thể cộng tiền dư từ Báo cáo tháng vào giỏ quà:', error);
+    toast(error.code === 'PERMISSION_DENIED'
+      ? 'Firebase từ chối quyền cập nhật giỏ quà. Kiểm tra Database Rules.'
+      : 'Không thể cộng tiền dư vào giỏ. Kiểm tra kết nối rồi thử lại.');
+  } finally {
+    giftSurplusImportInProgress = false;
+    renderGiftBaskets(giftBaskets, selectedGiftBasketId, giftBasketsCloudReady, getCurrentReportNetBalance());
+  }
+}
+
+function startGiftBasketSync() {
+  stopGiftBasketListener?.();
+  giftBasketsCloudReady = false;
+  renderGiftBaskets(giftBaskets, selectedGiftBasketId, false);
+  let firstSnapshot = true;
+  stopGiftBasketListener = observeGiftBaskets(async remoteBaskets => {
+    let nextBaskets;
+    try {
+      nextBaskets = decodeGiftBaskets(remoteBaskets);
+    } catch (error) {
+      giftBasketsCloudReady = false;
+      console.error('Dữ liệu giỏ quà Firebase không hợp lệ:', error);
+      toast(error.message);
+      return;
+    }
+
+    if (firstSnapshot) {
+      firstSnapshot = false;
+      if (nextBaskets.length) {
+        giftBaskets = nextBaskets;
+        selectedGiftBasketId = giftBaskets[0].id;
+        giftBasketsCloudReady = true;
+        render();
+        return;
+      }
+
+      giftBaskets = defaultGiftBaskets();
+      selectedGiftBasketId = giftBaskets[0].id;
+      renderGiftBaskets(giftBaskets, selectedGiftBasketId, false);
+      try {
+        await writeGiftBasketChanges(giftBaskets);
+        giftBasketsCloudReady = true;
+        render();
+      } catch (error) {
+        giftBaskets = [];
+        selectedGiftBasketId = '';
+        console.error('Không thể khởi tạo 5 giỏ quà Tết trên Firebase:', error);
+        toast('Không thể tạo 5 giỏ quà Tết trên Firebase. Kiểm tra kết nối rồi thử lại.');
+        renderGiftBaskets(giftBaskets, selectedGiftBasketId, false);
+      }
+      return;
+    }
+
+    if (sameRecords(giftBaskets, nextBaskets)) return;
+    giftBaskets = nextBaskets;
+    if (!giftBaskets.some(basket => basket.id === selectedGiftBasketId)) {
+      selectedGiftBasketId = giftBaskets[0]?.id || '';
+    }
+    giftBasketsCloudReady = true;
+    renderGiftBaskets(giftBaskets, selectedGiftBasketId, true, getCurrentReportNetBalance());
+  }, error => {
+    giftBasketsCloudReady = false;
+    console.error('Không thể đồng bộ giỏ quà Tết qua Firebase:', error);
+    toast(error.code === 'PERMISSION_DENIED'
+      ? 'Firebase từ chối quyền truy cập giỏ quà Tết. Kiểm tra Database Rules.'
+      : 'Không thể đồng bộ giỏ quà Tết. Kiểm tra kết nối rồi thử lại.');
+    renderGiftBaskets(giftBaskets, selectedGiftBasketId, false, getCurrentReportNetBalance());
+  });
 }
 
 async function persistGoldContribution(contribution) {
@@ -488,6 +701,8 @@ function startTransactionSync(user) {
   transactions = [];
   goldPurchases = [];
   goldContributions = [];
+  giftBaskets = [];
+  selectedGiftBasketId = '';
   saveMergedContributionMonthGroups([]);
   applyHouseholdSettings(null);
   showApp(user);
@@ -495,6 +710,7 @@ function startTransactionSync(user) {
   startHouseholdSettingsSync();
   startGoldPurchaseSync();
   startGoldContributionSync();
+  startGiftBasketSync();
   startMergedContributionMonthGroupSync();
   let firstSnapshot = true;
   stopTransactionListener = observeTransactions(async remoteTransactions => {
@@ -1244,6 +1460,9 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && $('goldUngroupBackdrop').classList.contains('show')) {
     closeGoldUngroupModal();
   }
+  if (event.key === 'Escape' && $('giftModalBackdrop').classList.contains('show')) {
+    closeGiftForm();
+  }
 });
 
 $('exportReportBtn').addEventListener('click', () => {
@@ -1311,6 +1530,201 @@ $('manageFunds').onclick = () => {
   }
 };
 
+function giftBasketById(id) {
+  return giftBaskets.find(basket => basket.id === id);
+}
+
+document.addEventListener('click', event => {
+  const close = event.target.closest('[data-gift-modal-close]');
+  if (close || event.target === $('closeGiftModal') || event.target === $('giftModalBackdrop')) {
+    closeGiftForm();
+    return;
+  }
+
+  const selectBasket = event.target.closest('[data-gift-basket-select]');
+  if (selectBasket) {
+    selectedGiftBasketId = selectBasket.dataset.giftBasketSelect;
+    renderGiftBaskets(giftBaskets, selectedGiftBasketId, giftBasketsCloudReady, getCurrentReportNetBalance());
+    $('giftProductRows').closest('.gift-subpanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+
+  const editBasket = event.target.closest('[data-gift-basket-edit]');
+  const duplicateBasket = event.target.closest('[data-gift-basket-duplicate]');
+  const deleteBasket = event.target.closest('[data-gift-basket-delete]');
+  const editEntry = event.target.closest('[data-gift-entry-edit]');
+  const deleteEntry = event.target.closest('[data-gift-entry-delete]');
+  const editProduct = event.target.closest('[data-gift-product-edit]');
+  const deleteProduct = event.target.closest('[data-gift-product-delete]');
+  const duplicateProduct = event.target.closest('[data-gift-product-duplicate]');
+
+  if (editBasket) {
+    const basket = giftBasketById(editBasket.dataset.giftBasketEdit);
+    if (basket) openGiftForm('basket', basket, basket);
+    return;
+  }
+  if (duplicateBasket) {
+    const source = giftBasketById(duplicateBasket.dataset.giftBasketDuplicate);
+    if (!source) return;
+    const copy = {
+      ...source,
+      id: giftId(),
+      name: `${source.name.slice(0, 68)} (bản sao)`,
+      products: source.products.map(product => ({ ...product, id: giftId() })),
+      entries: []
+    };
+    void saveGiftBasket(copy, 'Đã nhân bản giỏ quà (không sao chép giao dịch thu chi)');
+    return;
+  }
+  if (deleteBasket) {
+    const basket = giftBasketById(deleteBasket.dataset.giftBasketDelete);
+    if (basket && confirm(`Xóa "${basket.name}" cùng toàn bộ sản phẩm và giao dịch bên trong?`)) {
+      void removeGiftBasketRecord(basket.id);
+    }
+    return;
+  }
+  if (duplicateProduct) {
+    const basket = giftBasketById(selectedGiftBasketId);
+    const product = basket?.products.find(item => item.id === duplicateProduct.dataset.giftProductDuplicate);
+    if (basket && product) openGiftForm('product-copy', basket, product, giftBaskets);
+    return;
+  }
+  if (editEntry || deleteEntry || editProduct || deleteProduct) {
+    const basket = giftBasketById(selectedGiftBasketId);
+    if (!basket) return;
+    const isEntry = Boolean(editEntry || deleteEntry);
+    const recordId = isEntry
+      ? (editEntry ? editEntry.dataset.giftEntryEdit : deleteEntry.dataset.giftEntryDelete)
+      : (editProduct ? editProduct.dataset.giftProductEdit : deleteProduct.dataset.giftProductDelete);
+    const records = isEntry ? basket.entries : basket.products;
+    const record = records.find(item => item.id === recordId);
+    if (!record) return;
+    if (editEntry || editProduct) {
+      openGiftForm(isEntry ? 'entry' : 'product', basket, record);
+      return;
+    }
+    const label = isEntry ? `khoản "${record.title}"` : `sản phẩm "${record.name}"`;
+    if (confirm(`Xóa ${label} khỏi ${basket.name}?`)) {
+      const updatedBasket = {
+        ...basket,
+        [isEntry ? 'entries' : 'products']: records.filter(item => item.id !== recordId)
+      };
+      void saveGiftBasket(updatedBasket, isEntry ? 'Đã xóa giao dịch thu chi' : 'Đã xóa sản phẩm');
+    }
+  }
+});
+
+$('giftAddBasket').addEventListener('click', () => openGiftForm('basket'));
+$('giftImportReportSurplus').addEventListener('click', () => void addReportSurplusToGiftBasket());
+$('giftAddIncome').addEventListener('click', () => openGiftForm('entry', giftBasketById(selectedGiftBasketId), { type: 'income' }));
+$('giftAddExpense').addEventListener('click', () => openGiftForm('entry', giftBasketById(selectedGiftBasketId), { type: 'expense' }));
+$('giftAddProduct').addEventListener('click', () => openGiftForm('product', giftBasketById(selectedGiftBasketId)));
+$('closeGiftModal').addEventListener('click', closeGiftForm);
+$('giftModalBackdrop').addEventListener('click', event => {
+  if (event.target === $('giftModalBackdrop')) closeGiftForm();
+});
+$('giftModalForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const values = new FormData(event.currentTarget);
+  const formType = values.get('formType');
+  const generatedId = formType === 'basket' && !giftBasketById(GIFT_FIRST_BASKET_ID)
+    ? GIFT_FIRST_BASKET_ID
+    : giftId();
+  const id = values.get('id') || generatedId;
+
+  if (formType === 'basket') {
+    const name = String(values.get('name') || '').trim();
+    if (!name) return;
+    const previous = giftBasketById(id);
+    const saved = await saveGiftBasket({
+      ...(previous || {}),
+      id,
+      name,
+      products: previous?.products || [],
+      entries: previous?.entries || []
+    }, previous ? 'Đã cập nhật tên giỏ' : 'Đã thêm giỏ quà');
+    if (saved) closeGiftForm();
+    return;
+  }
+
+  const basketId = String(values.get('basketId') || '');
+  const basket = giftBasketById(basketId);
+  if (!basket) {
+    toast('Không tìm thấy giỏ quà cần cập nhật.');
+    closeGiftForm();
+    return;
+  }
+
+  if (formType === 'entry') {
+    const amount = Number(values.get('amount'));
+    if (!Number.isSafeInteger(amount) || amount < 1) {
+      toast('Số tiền giao dịch phải là số nguyên dương.');
+      return;
+    }
+    const entry = {
+      id,
+      date: String(values.get('date') || ''),
+      type: values.get('type') === 'income' ? 'income' : 'expense',
+      title: String(values.get('title') || '').trim(),
+      amount
+    };
+    const isEdit = basket.entries.some(item => item.id === id);
+    const entries = isEdit
+      ? basket.entries.map(item => item.id === id ? entry : item)
+      : [...basket.entries, entry];
+    if (await saveGiftBasket({ ...basket, entries }, isEdit ? 'Đã cập nhật khoản thu chi' : 'Đã thêm khoản thu chi')) {
+      closeGiftForm();
+    }
+    return;
+  }
+
+  if (formType === 'product-copy') {
+    const sourceProductId = String(values.get('productId') || '');
+    const destinationId = String(values.get('targetBasketId') || '');
+    const sourceProduct = basket.products.find(item => item.id === sourceProductId);
+    const destination = giftBasketById(destinationId);
+    if (!sourceProduct || !destination) {
+      toast('Không tìm thấy sản phẩm hoặc giỏ nhận hợp lệ.');
+      return;
+    }
+    const copiedProduct = { ...sourceProduct, id: giftId() };
+    const message = destination.id === basket.id
+      ? 'Đã nhân bản sản phẩm tại giỏ hiện tại'
+      : `Đã nhân bản sản phẩm sang ${destination.name}`;
+    if (await saveGiftBasket({
+      ...destination,
+      products: [...destination.products, copiedProduct]
+    }, message)) {
+      closeGiftForm();
+    }
+    return;
+  }
+
+  if (formType === 'product') {
+    const quantity = Number(values.get('quantity'));
+    const unitPrice = Number(values.get('unitPrice') || 0);
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isSafeInteger(unitPrice) || unitPrice < 0) {
+      toast('Vui lòng nhập số lượng hợp lệ và đơn giá là số nguyên không âm.');
+      return;
+    }
+    const product = {
+      id,
+      name: String(values.get('name') || '').trim(),
+      quantity,
+      unit: String(values.get('unit') || '').trim() || 'món',
+      unitPrice,
+      note: String(values.get('note') || '').trim()
+    };
+    const isEdit = basket.products.some(item => item.id === id);
+    const products = isEdit
+      ? basket.products.map(item => item.id === id ? product : item)
+      : [...basket.products, product];
+    if (await saveGiftBasket({ ...basket, products }, isEdit ? 'Đã cập nhật sản phẩm' : 'Đã thêm sản phẩm')) {
+      closeGiftForm();
+    }
+  }
+});
+
 function clearData() {
   if (confirm('Bạn chắc chắn muốn xóa toàn bộ giao dịch đã lưu trên Firebase?')) {
     transactions = [];
@@ -1332,6 +1746,8 @@ observeAuth(user => {
     stopGoldPurchaseListener = undefined;
     stopGoldContributionListener?.();
     stopGoldContributionListener = undefined;
+    stopGiftBasketListener?.();
+    stopGiftBasketListener = undefined;
     stopMergedContributionGroupsListener?.();
     stopMergedContributionGroupsListener = undefined;
     stopHouseholdSettingsListener?.();
@@ -1339,11 +1755,14 @@ observeAuth(user => {
     cloudReady = false;
     goldCloudReady = false;
     goldContributionsCloudReady = false;
+    giftBasketsCloudReady = false;
     householdSettingsCloudReady = false;
     mergedContributionGroupsCloudReady = false;
     transactions = [];
     goldPurchases = [];
     goldContributions = [];
+    giftBaskets = [];
+    selectedGiftBasketId = '';
     saveMergedContributionMonthGroups([]);
     applyHouseholdSettings(null);
     setHouseholdSettingsControlsEnabled(false);

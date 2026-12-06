@@ -19,6 +19,7 @@ const database = getDatabase(app);
 const transactionsRef = ref(database, 'households/quanlygiadinh-94ced/transactions');
 const goldPurchasesRef = ref(database, 'households/quanlygiadinh-94ced/goldFund/purchases');
 const goldContributionsRef = ref(database, 'households/quanlygiadinh-94ced/goldFund/contributions');
+const giftBasketsRef = ref(database, 'households/quanlygiadinh-94ced/giftBaskets');
 const mergedContributionMonthGroupsRef = ref(database, 'households/quanlygiadinh-94ced/goldFund/mergedContributionMonthGroups');
 const householdSettingsRef = ref(database, 'households/quanlygiadinh-94ced/settings');
 
@@ -107,6 +108,7 @@ function createRecordCollection(collectionRef) {
 const transactionRecords = createRecordCollection(transactionsRef);
 const goldPurchaseRecords = createRecordCollection(goldPurchasesRef);
 const goldContributionRecords = createRecordCollection(goldContributionsRef);
+const giftBasketRecords = createRecordCollection(giftBasketsRef);
 
 export function observeAuth(callback, onError) {
   return onAuthStateChanged(auth, callback, onError);
@@ -170,6 +172,18 @@ export function writeGoldContribution(contribution) {
 
 export function removeGoldContribution(id) {
   return goldContributionRecords.removeRecords([id]);
+}
+
+export function observeGiftBaskets(callback, onError) {
+  return giftBasketRecords.observe(callback, onError);
+}
+
+export function writeGiftBasketChanges(baskets) {
+  return giftBasketRecords.writeChanges(baskets);
+}
+
+export function removeGiftBasket(id) {
+  return giftBasketRecords.removeRecords([id]);
 }
 
 export function observeMergedContributionMonthGroups(callback, onError) {
