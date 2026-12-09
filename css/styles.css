@@ -1837,6 +1837,12 @@ td {
   line-height: 1
 }
 
+.gift-drawing-eraser-icon {
+  display: block;
+  width: 20px;
+  height: 20px
+}
+
 .gift-drawing-tools button[aria-pressed="true"] {
   border-color: var(--blue);
   background: var(--blue);

@@ -865,7 +865,7 @@ export function createGiftDrawing(canvas, {
     status.textContent = mode === 'number'
       ? 'Chạm vào sơ đồ để đặt số tiếp theo.'
       : mode === 'erase'
-        ? 'Chạm hoặc kéo cục tẩy qua nét cần xóa; có thể hoàn tác.'
+        ? 'Chạm hoặc kéo cục gôm qua nét cần xóa; có thể hoàn tác.'
         : 'Vẽ các nét; sau khi nhấc bút, nét sẽ được làm thẳng.';
     updateTools();
     notifyPresence();
