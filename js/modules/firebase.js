@@ -1,6 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import { getAuth, getRedirectResult, GoogleAuthProvider, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-import { getDatabase, onValue, ref, set, update } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+import { getDatabase, child, onDisconnect, onValue, push, ref, remove, runTransaction, serverTimestamp, set, update } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+import { mergeGiftDrawingData } from './gift-drawing.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyAI-RIffDR2eBT3ZTV9DLDE38_Oz7_PTTI',
@@ -22,6 +23,7 @@ const goldContributionsRef = ref(database, 'households/quanlygiadinh-94ced/goldF
 const giftBasketsRef = ref(database, 'households/quanlygiadinh-94ced/giftBaskets');
 const mergedContributionMonthGroupsRef = ref(database, 'households/quanlygiadinh-94ced/goldFund/mergedContributionMonthGroups');
 const householdSettingsRef = ref(database, 'households/quanlygiadinh-94ced/settings');
+const giftDrawingPresenceRef = ref(database, 'households/quanlygiadinh-94ced/giftDrawingPresence');
 
 function encodeMergedContributionMonthGroups(groups) {
   return {
@@ -179,11 +181,107 @@ export function observeGiftBaskets(callback, onError) {
 }
 
 export function writeGiftBasketChanges(baskets) {
-  return giftBasketRecords.writeChanges(baskets);
+  return Promise.all(baskets.map(async basket => {
+    const basketRef = child(giftBasketsRef, basket.id);
+    const result = await runTransaction(basketRef, currentBasket => {
+      const nextBasket = { ...basket };
+      if (currentBasket && typeof currentBasket === 'object'
+        && Object.prototype.hasOwnProperty.call(currentBasket, 'drawing')) {
+        nextBasket.drawing = currentBasket.drawing;
+      } else {
+        delete nextBasket.drawing;
+      }
+      return nextBasket;
+    }, { applyLocally: false });
+    if (!result.committed) throw new Error(`Không thể cập nhật danh sách Quà Tết ${basket.id}.`);
+  }));
 }
 
 export function replaceGiftBaskets(baskets) {
   return giftBasketRecords.replace(baskets);
+}
+
+export async function saveCollaborativeGiftDrawing(basketId, drawing, options = {}) {
+  const basketRef = child(giftBasketsRef, basketId);
+  const result = await runTransaction(basketRef, currentBasket => {
+    if (!currentBasket || typeof currentBasket !== 'object') return;
+    const mergedDrawing = mergeGiftDrawingData(currentBasket.drawing, drawing, options);
+    return { ...currentBasket, drawing: mergedDrawing };
+  }, { applyLocally: false });
+  if (!result.committed) throw new Error('Không tìm thấy danh sách Quà Tết để lưu sơ đồ.');
+  return result.snapshot.val();
+}
+
+export function observeGiftDrawingPresence(basketId, identity, onChange, onError) {
+  const presenceRef = child(giftDrawingPresenceRef, basketId);
+  const uidRef = child(presenceRef, identity.uid);
+  const sessionRef = push(uidRef);
+  const connectedRef = ref(database, '.info/connected');
+  const removeOnDisconnect = onDisconnect(sessionRef);
+  let latestPresence = {};
+  let connected = false;
+  let ready = false;
+  let stopped = false;
+
+  function publish() {
+    if (!connected || !ready || stopped) return Promise.resolve();
+    return set(sessionRef, {
+      uid: identity.uid,
+      name: identity.name,
+      updatedAt: serverTimestamp(),
+      ...latestPresence
+    }).catch(onError);
+  }
+
+  const stopPresence = onValue(presenceRef, snapshot => {
+    const peers = [];
+    const now = Date.now();
+    snapshot.forEach(userSnapshot => {
+      if (userSnapshot.key === identity.uid) return;
+      let newestSession = null;
+      userSnapshot.forEach(sessionSnapshot => {
+        const session = sessionSnapshot.val();
+        if (!session || typeof session !== 'object'
+          || !Number.isFinite(session.updatedAt)
+          || now - session.updatedAt > 30000) return;
+        if (!newestSession || session.updatedAt > newestSession.updatedAt) newestSession = session;
+      });
+      if (newestSession) peers.push(newestSession);
+    });
+    onChange(peers);
+  }, onError);
+
+  const stopConnection = onValue(connectedRef, snapshot => {
+    const wasConnected = connected;
+    connected = snapshot.val() === true;
+    if (!connected) {
+      ready = false;
+      return;
+    }
+    if (wasConnected && ready) return;
+    removeOnDisconnect.remove()
+      .then(() => {
+        if (stopped) return;
+        ready = true;
+        return publish();
+      })
+      .catch(onError);
+  }, onError);
+
+  return {
+    publish(presence) {
+      latestPresence = presence;
+      return publish();
+    },
+    stop() {
+      stopped = true;
+      stopPresence();
+      stopConnection();
+      ready = false;
+      removeOnDisconnect.cancel().catch(onError);
+      remove(sessionRef).catch(onError);
+    }
+  };
 }
 
 export function observeMergedContributionMonthGroups(callback, onError) {

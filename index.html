@@ -123,10 +123,9 @@
         </nav>
         <div class="user-area">
           <details class="account-menu">
-            <summary
-              id="signedInEmail"
-              aria-label="Mở menu tài khoản"
-            ></summary>
+            <summary>
+              <span class="account-menu-email" id="signedInEmail"></span>
+            </summary>
             <button class="logout" id="signOutBtn" type="button">
               ↪ Đăng xuất
             </button>
@@ -1015,6 +1014,13 @@
           role="status"
           aria-live="polite"
         ></p>
+        <div
+          class="gift-drawing-presence"
+          id="giftDrawingPresence"
+          aria-live="polite"
+          aria-relevant="additions text"
+          aria-label="Chưa có người cộng tác"
+        ></div>
         <div class="gift-drawing-layout">
           <div class="gift-drawing-canvas-wrap">
             <canvas

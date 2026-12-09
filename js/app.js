@@ -1,5 +1,5 @@
 import { $, currentMonth, dateKey, clearLegacyLocalData, money } from './modules/data.js';
-import { observeAuth, login, loginWithGoogle, loginWithGoogleRedirect, completeGoogleRedirect, logout, sendPasswordReset, observeTransactions, writeTransactions, observeGoldPurchases, writeGoldPurchases, observeGoldContributions, writeGoldContributionChanges, removeGoldContribution, observeGiftBaskets, writeGiftBasketChanges, replaceGiftBaskets, observeMergedContributionMonthGroups, writeMergedContributionMonthGroups, observeHouseholdSettings, writeHouseholdSettings } from './modules/firebase.js';
+import { observeAuth, login, loginWithGoogle, loginWithGoogleRedirect, completeGoogleRedirect, logout, sendPasswordReset, observeTransactions, writeTransactions, observeGoldPurchases, writeGoldPurchases, observeGoldContributions, writeGoldContributionChanges, removeGoldContribution, observeGiftBaskets, writeGiftBasketChanges, replaceGiftBaskets, saveCollaborativeGiftDrawing, observeGiftDrawingPresence, observeMergedContributionMonthGroups, writeMergedContributionMonthGroups, observeHouseholdSettings, writeHouseholdSettings } from './modules/firebase.js';
 import { getDailyLimitDebtBalance, renderReports } from './modules/reports.js';
 import { getFilteredTransactions } from './modules/transactions.js';
 import { getMergedContributionMonthGroups, getVisibleContributionColumns, renderGoldFund, saveMergedContributionMonthGroups, saveVisibleContributionColumns } from './modules/gold.js';
@@ -7,12 +7,25 @@ import { openModal, closeModal, fillCategories } from './modules/modal.js';
 import { initNavigation } from './modules/navigation.js';
 import { exportMonthlyReport, readTransactionsFile } from './modules/excel.js';
 import { closeGiftForm, openGiftForm, renderGiftLists } from './modules/gifts.js';
-import { calculateGiftNotesTotal, createGiftDrawing, exportGiftDrawingImage, isValidGiftDrawing } from './modules/gift-drawing.js';
+import { calculateGiftNotesTotal, createGiftDrawing, exportGiftDrawingImage, getGiftDrawingCollaboratorColor, isValidGiftDrawing } from './modules/gift-drawing.js';
 
 let transactions = [];
 let goldPurchases = [];
 let goldContributions = [];
 let giftBaskets = [];
+let currentAuthUser = null;
+let giftPresenceSession;
+let giftPresenceHeartbeat;
+let giftPresencePublishTimer;
+let giftDrawingCollaborators = [];
+let localGiftDrawingPresence = {};
+let giftPresenceErrorReported = false;
+let giftDrawingTitleDirty = false;
+let giftDrawingNotesDirty = false;
+function giftDrawingUserName(user) {
+  return (user.displayName || user.email?.split('@')[0] || 'Người dùng').slice(0, 40);
+}
+
 const quarantinedGiftDrawings = new Map();
 const reportedInvalidGiftDrawings = new Set();
 const GIFT_LIST_ID = 'gift-list';
@@ -39,7 +52,21 @@ const giftDrawingEditor = createGiftDrawing($('giftDrawingCanvas'), {
   clearButton: $('giftDrawingClear'),
   penButton: $('giftDrawingPen'),
   numberButton: $('giftDrawingNumber'),
-  status: $('giftDrawingStatus')
+  status: $('giftDrawingStatus'),
+  getIdentity: () => currentAuthUser ? {
+    uid: currentAuthUser.uid,
+    name: giftDrawingUserName(currentAuthUser)
+  } : null,
+  onPresenceChange: presence => {
+    localGiftDrawingPresence = presence;
+    $('saveGiftDrawing').disabled = !giftBasketsCloudReady || presence.isDrawing;
+    if (giftPresencePublishTimer) return;
+    giftPresencePublishTimer = window.setTimeout(() => {
+      giftPresencePublishTimer = undefined;
+      giftPresenceSession?.publish(localGiftDrawingPresence);
+    }, 100);
+    renderGiftDrawingPresence();
+  }
 });
 goldContributionColumnPicker.querySelectorAll('[data-contribution-column-toggle]').forEach(input => {
   input.checked = visibleContributionColumns.has(input.dataset.contributionColumnToggle);
@@ -116,7 +143,11 @@ function googleAuthErrorMessage(error) {
 }
 
 function showApp(user) {
-  $('signedInEmail').textContent = user.email || 'Đã đăng nhập';
+  const email = user.email || 'Đã đăng nhập';
+  $('signedInEmail').textContent = email;
+  const accountTrigger = $('signedInEmail').closest('summary');
+  accountTrigger.title = email;
+  accountTrigger.setAttribute('aria-label', `${email}, mở menu tài khoản`);
   $('authScreen').hidden = true;
   $('appShell').hidden = false;
 }
@@ -310,12 +341,103 @@ function updateGiftDrawingTotal() {
     : `Tổng tiền giỏ quà: ${money(total)}`;
 }
 
+function renderGiftDrawingPresence() {
+  const container = $('giftDrawingPresence');
+  if (!container) return;
+  const participants = [];
+  if (currentAuthUser) {
+    participants.push({
+      name: giftDrawingUserName(currentAuthUser),
+      color: getGiftDrawingCollaboratorColor(currentAuthUser.uid),
+      isDrawing: Boolean(localGiftDrawingPresence.isDrawing),
+      isSelf: true
+    });
+  }
+  giftDrawingCollaborators.forEach(peer => {
+    participants.push({
+      name: peer.name || 'Người dùng',
+      color: peer.color,
+      isDrawing: Boolean(peer.isDrawing),
+      isSelf: false
+    });
+  });
+  const signature = JSON.stringify({
+    error: giftPresenceErrorReported,
+    participants: participants.map(({ name, color, isDrawing, isSelf }) => ({ name, color, isDrawing, isSelf }))
+  });
+  if (container.dataset.signature === signature) return;
+  container.dataset.signature = signature;
+  container.replaceChildren();
+  participants.forEach(participant => {
+    const chip = document.createElement('span');
+    chip.className = `gift-drawing-presence-chip${participant.isSelf ? ' is-self' : ''}${participant.isDrawing ? ' is-drawing' : ''}`;
+    if (participant.color) chip.style.setProperty('--collaborator-color', participant.color);
+    chip.textContent = `${participant.isSelf ? 'Bạn' : participant.name} · ${participant.isDrawing ? 'đang vẽ' : 'đang xem'}`;
+    container.append(chip);
+  });
+  if (giftPresenceErrorReported) {
+    const error = document.createElement('span');
+    error.className = 'gift-drawing-presence-error';
+    error.textContent = 'Không đồng bộ trực tiếp';
+    container.append(error);
+  }
+  container.dataset.syncState = giftPresenceErrorReported ? 'error' : 'connected';
+  container.setAttribute('aria-label', participants.length
+    ? `Đang cộng tác: ${participants.map(person => person.name).join(', ')}`
+    : 'Chưa có người cộng tác');
+}
+
+function stopGiftDrawingCollaboration() {
+  if (giftPresencePublishTimer) {
+    window.clearTimeout(giftPresencePublishTimer);
+    giftPresencePublishTimer = undefined;
+  }
+  if (giftPresenceHeartbeat) {
+    window.clearInterval(giftPresenceHeartbeat);
+    giftPresenceHeartbeat = undefined;
+  }
+  giftPresenceSession?.stop();
+  giftPresenceSession = undefined;
+  giftDrawingCollaborators = [];
+  giftDrawingEditor.setCollaborators([]);
+  renderGiftDrawingPresence();
+}
+
+function startGiftDrawingCollaboration() {
+  stopGiftDrawingCollaboration();
+  if (!currentAuthUser) return;
+  giftPresenceErrorReported = false;
+  const identity = {
+    uid: currentAuthUser.uid,
+    name: giftDrawingUserName(currentAuthUser)
+  };
+  let session;
+  session = observeGiftDrawingPresence(GIFT_LIST_ID, identity, peers => {
+    if (giftPresenceSession !== session) return;
+    giftPresenceErrorReported = false;
+    giftDrawingEditor.setCollaborators(peers);
+    giftDrawingCollaborators = giftDrawingEditor.getCollaborators();
+    renderGiftDrawingPresence();
+  }, error => {
+    console.error('Không thể đồng bộ sự hiện diện khi vẽ sơ đồ:', error);
+    giftPresenceErrorReported = true;
+    renderGiftDrawingPresence();
+  });
+  giftPresenceSession = session;
+  session.publish(giftDrawingEditor.getPresenceState());
+  giftPresenceHeartbeat = window.setInterval(() => {
+    session.publish(giftDrawingEditor.getPresenceState());
+  }, 10000);
+  renderGiftDrawingPresence();
+}
+
 function openGiftDrawing() {
   const list = giftBaskets[0];
   if (!list) {
     toast('Danh sách Quà Tết chưa sẵn sàng để vẽ sơ đồ.');
     return;
   }
+  stopGiftDrawingCollaboration();
   $('giftDrawingBackdrop').classList.add('show');
   giftDrawingEditor.load(isValidGiftDrawing(list.drawing) ? list.drawing : undefined);
   if (quarantinedGiftDrawings.has(list.id)) {
@@ -323,19 +445,24 @@ function openGiftDrawing() {
   }
   $('giftDrawingCaption').value = list.drawing?.title || '';
   $('giftDrawingNotes').value = list.drawing?.notes || '';
+  giftDrawingTitleDirty = false;
+  giftDrawingNotesDirty = false;
   updateGiftDrawingTotal();
   $('saveGiftDrawing').disabled = !giftBasketsCloudReady;
+  startGiftDrawingCollaboration();
   $('giftDrawingCanvas').focus();
 }
 
 function closeGiftDrawing() {
   $('giftDrawingBackdrop').classList.remove('show');
+  stopGiftDrawingCollaboration();
   $('giftDrawPlan').focus();
 }
 
 async function exportCurrentGiftDrawing() {
+  const { drawing: sharedDrawing } = giftDrawingEditor.getCollaborativeDrawing();
   const drawing = {
-    ...giftDrawingEditor.getDrawing(),
+    ...sharedDrawing,
     title: $('giftDrawingCaption').value.trim(),
     notes: $('giftDrawingNotes').value.trim()
   };
@@ -358,6 +485,16 @@ async function exportCurrentGiftDrawing() {
   } catch (error) {
     console.error('Không thể xuất sơ đồ Quà Tết:', error);
     toast(error.message || 'Xuất hình sơ đồ Quà Tết thất bại.');
+  }
+}
+
+function mergeRemoteDrawingIntoOpenEditor(list) {
+  if (!$('giftDrawingBackdrop').classList.contains('show') || !list) return;
+  giftDrawingEditor.mergeRemoteDrawing(isValidGiftDrawing(list.drawing) ? list.drawing : undefined);
+  if (!giftDrawingTitleDirty) $('giftDrawingCaption').value = list.drawing?.title || '';
+  if (!giftDrawingNotesDirty) {
+    $('giftDrawingNotes').value = list.drawing?.notes || '';
+    updateGiftDrawingTotal();
   }
 }
 
@@ -395,6 +532,7 @@ function startGiftBasketSync() {
       if (isCanonicalGiftList(nextBaskets)) {
         giftBaskets = nextBaskets;
         giftBasketsCloudReady = true;
+        mergeRemoteDrawingIntoOpenEditor(giftBaskets[0]);
         render();
         return;
       }
@@ -438,6 +576,7 @@ function startGiftBasketSync() {
     if (sameRecords(giftBaskets, nextBaskets)) return;
     giftBaskets = nextBaskets;
     giftBasketsCloudReady = true;
+    mergeRemoteDrawingIntoOpenEditor(giftBaskets[0]);
     renderGiftLists(giftBaskets[0], true);
   }, error => {
     giftBasketsCloudReady = false;
@@ -1676,7 +1815,13 @@ $('giftDrawPlan').addEventListener('click', openGiftDrawing);
 $('closeGiftDrawing').addEventListener('click', closeGiftDrawing);
 $('cancelGiftDrawing').addEventListener('click', closeGiftDrawing);
 $('exportGiftDrawing').addEventListener('click', exportCurrentGiftDrawing);
-$('giftDrawingNotes').addEventListener('input', updateGiftDrawingTotal);
+$('giftDrawingCaption').addEventListener('input', () => {
+  giftDrawingTitleDirty = true;
+});
+$('giftDrawingNotes').addEventListener('input', () => {
+  giftDrawingNotesDirty = true;
+  updateGiftDrawingTotal();
+});
 $('giftDrawingBackdrop').addEventListener('click', event => {
   if (event.target === $('giftDrawingBackdrop')) closeGiftDrawing();
 });
@@ -1690,17 +1835,38 @@ $('saveGiftDrawing').addEventListener('click', async () => {
     toast('Firebase chưa sẵn sàng; sơ đồ chưa được lưu. Vui lòng thử lại sau.');
     return;
   }
+  const collaborative = giftDrawingEditor.getCollaborativeDrawing({ includeActive: false });
   const drawing = {
-    ...giftDrawingEditor.getDrawing(),
-    title: $('giftDrawingCaption').value.trim(),
-    notes: $('giftDrawingNotes').value.trim()
+    ...collaborative.drawing,
+    title: giftDrawingTitleDirty
+      ? $('giftDrawingCaption').value.trim()
+      : list.drawing?.title || '',
+    notes: giftDrawingNotesDirty
+      ? $('giftDrawingNotes').value.trim()
+      : list.drawing?.notes || ''
   };
   if (!isValidGiftDrawing(drawing)) {
     toast('Sơ đồ vượt giới hạn hỗ trợ. Hãy xóa bớt nét rồi thử lại.');
     return;
   }
-  if (await saveGiftList({ ...list, drawing }, 'Đã lưu sơ đồ Quà Tết.')) {
+  try {
+    const savedList = await saveCollaborativeGiftDrawing(list.id, drawing, {
+      clearExisting: collaborative.clearExisting,
+      removedStrokeIds: collaborative.removedStrokeIds,
+      removedMarkerIds: collaborative.removedMarkerIds
+    });
+    quarantinedGiftDrawings.delete(list.id);
+    reportedInvalidGiftDrawings.delete(list.id);
+    giftBaskets = [savedList];
+    giftBasketsCloudReady = true;
+    renderGiftLists(savedList, true);
+    toast('Đã lưu sơ đồ Quà Tết.');
     closeGiftDrawing();
+  } catch (error) {
+    console.error('Không thể lưu sơ đồ Quà Tết khi cộng tác:', error);
+    toast(error.code === 'PERMISSION_DENIED'
+      ? 'Firebase từ chối quyền ghi sơ đồ Quà Tết. Kiểm tra Database Rules.'
+      : 'Lưu sơ đồ Quà Tết thất bại. Kiểm tra kết nối rồi thử lại.');
   }
 });
 for (const [toggleId, contentId] of [
@@ -1795,6 +1961,9 @@ completeGoogleRedirect().catch(error => {
 });
 observeAuth(user => {
   if (!user) {
+    currentAuthUser = null;
+    $('giftDrawingBackdrop').classList.remove('show');
+    stopGiftDrawingCollaboration();
     stopTransactionListener?.();
     stopTransactionListener = undefined;
     stopGoldPurchaseListener?.();
@@ -1832,6 +2001,8 @@ observeAuth(user => {
     $('loginPassword').value = '';
     return;
   }
+  currentAuthUser = user;
+  if ($('giftDrawingBackdrop').classList.contains('show')) startGiftDrawingCollaboration();
   showAuthError('');
   startTransactionSync(user);
 }, error => {

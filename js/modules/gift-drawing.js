@@ -5,6 +5,7 @@ const MAX_MARKERS = 100;
 const MAX_HISTORY = 100;
 const MAX_TITLE_LENGTH = 120;
 const MAX_NOTES_LENGTH = 10000;
+const MAX_TOMBSTONES = 3000;
 
 function isValidPoint(point) {
   return point && Number.isFinite(point.x) && Number.isFinite(point.y)
@@ -19,17 +20,26 @@ export function isValidGiftDrawing(drawing) {
     || (drawing.version === DRAWING_VERSION && !Array.isArray(drawing.markers))
     || (drawing.markers !== undefined && !Array.isArray(drawing.markers))
     || (drawing.markers?.length || 0) > MAX_MARKERS
+    || !isValidDeletedIds(drawing.deletedStrokeIds)
+    || !isValidDeletedIds(drawing.deletedMarkerIds)
     || (drawing.title !== undefined && (typeof drawing.title !== 'string' || drawing.title.length > MAX_TITLE_LENGTH))
     || (drawing.notes !== undefined && (typeof drawing.notes !== 'string' || drawing.notes.length > MAX_NOTES_LENGTH))
     || (drawing.aspect !== undefined && (!Number.isFinite(drawing.aspect) || drawing.aspect < 0.4 || drawing.aspect > 4))) {
     return false;
   }
 
+  function isValidDeletedIds(ids) {
+    return ids === undefined || (Array.isArray(ids)
+      && ids.length <= MAX_TOMBSTONES
+      && ids.every(id => typeof id === 'string' && id.length > 0 && id.length <= 128));
+  }
+
   let totalPoints = 0;
   const validStrokes = drawing.strokes.every(stroke => {
     if (!stroke || typeof stroke !== 'object' || !/^#[\da-f]{6}$/i.test(stroke.color)
       || !Number.isFinite(stroke.width) || stroke.width < 1 || stroke.width > 12
-      || !Array.isArray(stroke.points) || !stroke.points.length) {
+      || !Array.isArray(stroke.points) || !stroke.points.length
+      || !isValidItemMetadata(stroke)) {
       return false;
     }
 
@@ -39,12 +49,21 @@ export function isValidGiftDrawing(drawing) {
   if (!validStrokes) return false;
 
   return (drawing.markers || []).every((marker, index) =>
-    marker && marker.number === index + 1 && isValidPoint(marker)
+    marker && marker.number === index + 1 && isValidPoint(marker) && isValidItemMetadata(marker)
   );
+}
+
+function isValidItemMetadata(item) {
+  return (item.id === undefined || (typeof item.id === 'string' && item.id.length > 0 && item.id.length <= 128))
+    && (item.ownerUid === undefined || (typeof item.ownerUid === 'string' && item.ownerUid.length > 0 && item.ownerUid.length <= 128))
+    && (item.ownerName === undefined || (typeof item.ownerName === 'string' && item.ownerName.length <= 120));
 }
 
 function cloneStroke(stroke) {
   return {
+    ...(stroke.id ? { id: stroke.id } : {}),
+    ...(stroke.ownerUid ? { ownerUid: stroke.ownerUid } : {}),
+    ...(stroke.ownerName ? { ownerName: stroke.ownerName } : {}),
     color: stroke.color,
     width: stroke.width,
     points: stroke.points.map(point => ({ x: point.x, y: point.y }))
@@ -53,6 +72,101 @@ function cloneStroke(stroke) {
 
 function cloneMarkers(markers) {
   return markers.map(marker => ({ ...marker }));
+}
+
+function legacyItemId(type, item, index) {
+  const content = JSON.stringify(item);
+  let hash = 2166136261;
+  for (let offset = 0; offset < content.length; offset += 1) {
+    hash = Math.imul(hash ^ content.charCodeAt(offset), 16777619);
+  }
+  return `legacy-${type}-${index}-${(hash >>> 0).toString(36)}`;
+}
+
+function createDrawingItemId() {
+  return window.crypto?.randomUUID?.()
+    || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function getGiftDrawingCollaboratorColor(uid) {
+  const colors = ['#d9480f', '#0b7285', '#7048e8', '#2b8a3e', '#c2255c', '#1864ab'];
+  let hash = 0;
+  for (const character of String(uid || 'guest')) {
+    hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  }
+  return colors[hash % colors.length];
+}
+
+export function normalizeGiftDrawing(drawing) {
+  const source = isValidGiftDrawing(drawing) ? drawing : {};
+  const deletedStrokeIds = source.deletedStrokeIds || [];
+  const deletedMarkerIds = source.deletedMarkerIds || [];
+  const deletedStrokes = new Set(deletedStrokeIds);
+  const deletedMarkers = new Set(deletedMarkerIds);
+  const strokes = (source.strokes || []).filter(stroke => !deletedStrokes.has(stroke.id));
+  const markers = (source.markers || []).filter(marker => !deletedMarkers.has(marker.id));
+  return {
+    ...source,
+    version: DRAWING_VERSION,
+    aspect: source.aspect || 4 / 3,
+    strokes: strokes.map((stroke, index) => ({
+      ...cloneStroke(stroke),
+      id: stroke.id || legacyItemId('stroke', stroke, index)
+    })),
+    markers: markers.map((marker, index) => ({
+      ...marker,
+      id: marker.id || legacyItemId('marker', marker, index)
+    })),
+    deletedStrokeIds,
+    deletedMarkerIds
+  };
+}
+
+function mergeItemsById(existing, incoming) {
+  const items = existing.map(item => ({ ...item }));
+  const ids = new Set(items.map(item => item.id));
+  incoming.forEach(item => {
+    if (ids.has(item.id)) return;
+    ids.add(item.id);
+    items.push({ ...item });
+  });
+  return items;
+}
+
+export function mergeGiftDrawingData(current, incoming, {
+  clearExisting = false,
+  removedStrokeIds = [],
+  removedMarkerIds = []
+} = {}) {
+  const previous = normalizeGiftDrawing(current);
+  const next = normalizeGiftDrawing(incoming);
+  const removedStrokes = new Set([
+    ...previous.deletedStrokeIds,
+    ...next.deletedStrokeIds,
+    ...removedStrokeIds.filter(id => typeof id === 'string' && id.length <= 128)
+  ]);
+  const removedMarkers = new Set([
+    ...previous.deletedMarkerIds,
+    ...next.deletedMarkerIds,
+    ...removedMarkerIds.filter(id => typeof id === 'string' && id.length <= 128)
+  ]);
+  if (clearExisting) {
+    previous.strokes.forEach(stroke => removedStrokes.add(stroke.id));
+    previous.markers.forEach(marker => removedMarkers.add(marker.id));
+  }
+  const strokes = mergeItemsById(clearExisting ? [] : previous.strokes, next.strokes)
+    .filter(stroke => !removedStrokes.has(stroke.id));
+  const markers = mergeItemsById(clearExisting ? [] : previous.markers, next.markers)
+    .filter(marker => !removedMarkers.has(marker.id))
+    .map((marker, index) => ({ ...marker, number: index + 1 }));
+  return {
+    ...previous,
+    ...next,
+    strokes,
+    markers,
+    deletedStrokeIds: [...removedStrokes].slice(-MAX_TOMBSTONES),
+    deletedMarkerIds: [...removedMarkers].slice(-MAX_TOMBSTONES)
+  };
 }
 
 function pointSegmentDistance(point, start, end, width, height) {
@@ -310,6 +424,13 @@ export function exportGiftDrawingImage(drawing) {
       context.lineTo(drawX + point.x * drawWidth + 0.1, drawY + point.y * drawHeight + 0.1);
     }
     context.stroke();
+    if (stroke.ownerUid) {
+      const lastPoint = stroke.points[stroke.points.length - 1];
+      context.beginPath();
+      context.arc(lastPoint.x * width, lastPoint.y * height, 4, 0, Math.PI * 2);
+      context.fillStyle = getGiftDrawingCollaboratorColor(stroke.ownerUid);
+      context.fill();
+    }
   });
 
   const markerFontSize = Math.max(26, Math.min(42, drawWidth * 0.05));
@@ -371,7 +492,9 @@ export function createGiftDrawing(canvas, {
   clearButton,
   penButton,
   numberButton,
-  status
+  status,
+  getIdentity = () => null,
+  onPresenceChange = () => {}
 }) {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Không thể khởi tạo vùng vẽ sơ đồ Quà Tết.');
@@ -380,8 +503,122 @@ export function createGiftDrawing(canvas, {
   let markers = [];
   let activePointerId = null;
   let mode = 'draw';
+  let cursor = null;
+  let clearedSinceLoad = false;
+  let collaborators = [];
+  let baselineStrokeIds = new Set();
+  let baselineMarkerIds = new Set();
+  let persistedDeletedStrokeIds = [];
+  let persistedDeletedMarkerIds = [];
+  const removedStrokeIds = new Set();
+  const removedMarkerIds = new Set();
   const undoStack = [];
   const redoStack = [];
+
+  function getIdentityFields() {
+    const identity = getIdentity();
+    return identity ? { ownerUid: identity.uid, ownerName: identity.name } : {};
+  }
+
+  function sampledPoints(points, maxPoints = 120) {
+    if (points.length <= maxPoints) return points.map(point => ({ ...point }));
+    const sampled = [];
+    for (let index = 0; index < maxPoints; index += 1) {
+      const sourceIndex = Math.round(index * (points.length - 1) / (maxPoints - 1));
+      sampled.push({ ...points[sourceIndex] });
+    }
+    return sampled;
+  }
+
+  function getPresenceState() {
+    const activeStroke = activePointerId === null ? null : strokes[strokes.length - 1];
+    return {
+      cursor,
+      isDrawing: activePointerId !== null,
+      clearRequested: clearedSinceLoad,
+      removedStrokeIds: [...removedStrokeIds],
+      removedMarkerIds: [...removedMarkerIds],
+      draftStrokes: strokes
+        .filter(stroke => !baselineStrokeIds.has(stroke.id) && stroke !== activeStroke)
+        .map(stroke => ({ ...cloneStroke(stroke), points: sampledPoints(stroke.points) })),
+      activeStroke: activeStroke
+        ? { ...cloneStroke(activeStroke), points: sampledPoints(activeStroke.points) }
+        : null,
+      draftMarkers: markers
+        .filter(marker => !baselineMarkerIds.has(marker.id))
+        .map(marker => ({ ...marker }))
+    };
+  }
+
+  function notifyPresence() {
+    onPresenceChange(getPresenceState());
+  }
+
+  function getDrawing() {
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      version: DRAWING_VERSION,
+      aspect: bounds.height ? bounds.width / bounds.height : 4 / 3,
+      strokes: strokes.map(cloneStroke),
+      markers: cloneMarkers(markers),
+      deletedStrokeIds: [...new Set([...persistedDeletedStrokeIds, ...removedStrokeIds])].slice(-MAX_TOMBSTONES),
+      deletedMarkerIds: [...new Set([...persistedDeletedMarkerIds, ...removedMarkerIds])].slice(-MAX_TOMBSTONES)
+    };
+  }
+
+  function mergedCollaborativeDrawing(remoteCollaborators, { includeActive = true } = {}) {
+    const clearExisting = clearedSinceLoad || remoteCollaborators.some(peer => peer.clearRequested);
+    const drawing = getDrawing();
+    const savedStrokeIds = clearExisting ? baselineStrokeIds : new Set();
+    const savedMarkerIds = clearExisting ? baselineMarkerIds : new Set();
+    const strokeDeletes = new Set([...drawing.deletedStrokeIds, ...removedStrokeIds]);
+    const markerDeletes = new Set([...drawing.deletedMarkerIds, ...removedMarkerIds]);
+    remoteCollaborators.forEach(peer => {
+      peer.removedStrokeIds?.forEach(id => strokeDeletes.add(id));
+      peer.removedMarkerIds?.forEach(id => markerDeletes.add(id));
+    });
+    const mergedStrokes = drawing.strokes.filter(stroke =>
+      !savedStrokeIds.has(stroke.id) && !strokeDeletes.has(stroke.id)
+    );
+    const mergedMarkers = drawing.markers.filter(marker =>
+      !savedMarkerIds.has(marker.id) && !markerDeletes.has(marker.id)
+    );
+    const strokeIds = new Set(mergedStrokes.map(stroke => stroke.id));
+    const markerIds = new Set(mergedMarkers.map(marker => marker.id));
+
+    remoteCollaborators.forEach(peer => {
+      peer.draftStrokes?.forEach(stroke => {
+        if (strokeIds.has(stroke.id) || savedStrokeIds.has(stroke.id) || strokeDeletes.has(stroke.id)) return;
+        strokeIds.add(stroke.id);
+        mergedStrokes.push(cloneStroke(stroke));
+      });
+      if (includeActive && peer.activeStroke
+        && !strokeIds.has(peer.activeStroke.id)
+        && !savedStrokeIds.has(peer.activeStroke.id)
+        && !strokeDeletes.has(peer.activeStroke.id)) {
+        strokeIds.add(peer.activeStroke.id);
+        mergedStrokes.push(cloneStroke(peer.activeStroke));
+      }
+      peer.draftMarkers?.forEach(marker => {
+        if (markerIds.has(marker.id) || savedMarkerIds.has(marker.id) || markerDeletes.has(marker.id)) return;
+        markerIds.add(marker.id);
+        mergedMarkers.push({ ...marker });
+      });
+    });
+
+    return {
+      clearExisting,
+      removedStrokeIds: [...strokeDeletes],
+      removedMarkerIds: [...markerDeletes],
+      drawing: {
+        ...drawing,
+        strokes: mergedStrokes,
+        markers: mergedMarkers.map((marker, index) => ({ ...marker, number: index + 1 })),
+        deletedStrokeIds: [...strokeDeletes].slice(-MAX_TOMBSTONES),
+        deletedMarkerIds: [...markerDeletes].slice(-MAX_TOMBSTONES)
+      }
+    };
+  }
 
   function updateTools() {
     const empty = strokes.length === 0 && markers.length === 0;
@@ -431,7 +668,74 @@ export function createGiftDrawing(canvas, {
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     markers.forEach(marker => {
+      context.fillStyle = marker.ownerUid
+        ? getGiftDrawingCollaboratorColor(marker.ownerUid)
+        : '#102b4e';
       context.fillText(String(marker.number), marker.x * width, marker.y * height);
+    });
+
+    const localStrokeIds = new Set(strokes.map(stroke => stroke.id));
+    const localMarkerIds = new Set(markers.map(marker => marker.id));
+    collaborators.forEach(peer => {
+      const peerColor = peer.color || getGiftDrawingCollaboratorColor(peer.uid);
+      if (peer.clearRequested) {
+        context.save();
+        context.globalAlpha = 0.78;
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, width, height);
+        context.restore();
+      }
+
+      context.save();
+      context.globalAlpha = 0.8;
+      context.strokeStyle = peerColor;
+      context.lineWidth = 3;
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      const peerStrokes = [...(peer.draftStrokes || []), ...(peer.activeStroke ? [peer.activeStroke] : [])];
+      peerStrokes.forEach(stroke => {
+        if (localStrokeIds.has(stroke.id) || !stroke.points?.length) return;
+        context.beginPath();
+        stroke.points.forEach((point, index) => {
+          if (index === 0) context.moveTo(point.x * width, point.y * height);
+          else context.lineTo(point.x * width, point.y * height);
+        });
+        if (stroke.points.length === 1) {
+          context.lineTo(stroke.points[0].x * width + 0.1, stroke.points[0].y * height + 0.1);
+        }
+        context.stroke();
+      });
+
+      context.fillStyle = peerColor;
+      context.font = `700 ${Math.max(20, Math.min(32, width * 0.07))}px Arial, sans-serif`;
+      context.textAlign = 'center';
+      peer.draftMarkers?.forEach(marker => {
+        if (!localMarkerIds.has(marker.id)) {
+          context.fillText(String(marker.number), marker.x * width, marker.y * height);
+        }
+      });
+
+      const lastPeerStroke = peerStrokes[peerStrokes.length - 1];
+      const pointer = peer.cursor || lastPeerStroke?.points?.[lastPeerStroke.points.length - 1];
+      if (pointer) {
+        const x = pointer.x * width;
+        const y = pointer.y * height;
+        const label = peer.name || 'Người dùng';
+        context.beginPath();
+        context.arc(x, y, 7, 0, Math.PI * 2);
+        context.fillStyle = peerColor;
+        context.fill();
+        context.font = '600 12px Arial, sans-serif';
+        const labelWidth = context.measureText(label).width + 14;
+        const labelX = Math.max(4, Math.min(width - labelWidth - 4, x + 10));
+        const labelY = Math.max(4, Math.min(height - 26, y - 28));
+        context.fillRect(labelX, labelY, labelWidth, 22);
+        context.fillStyle = '#fff';
+        context.textAlign = 'left';
+        context.textBaseline = 'middle';
+        context.fillText(label, labelX + 7, labelY + 11);
+      }
+      context.restore();
     });
   }
 
@@ -471,30 +775,46 @@ export function createGiftDrawing(canvas, {
     if (activePointerId !== null) return;
     const action = undoStack.pop();
     if (!action) return;
-    if (action.type === 'stroke') removeByReference(strokes, action.stroke);
-    else if (action.type === 'marker') removeByReference(markers, action.marker);
+    if (action.type === 'stroke') {
+      removeByReference(strokes, action.stroke);
+      removedStrokeIds.add(action.stroke.id);
+    } else if (action.type === 'marker') {
+      removeByReference(markers, action.marker);
+      removedMarkerIds.add(action.marker.id);
+    }
     else {
       strokes = action.strokes.map(cloneStroke);
       markers = cloneMarkers(action.markers);
+      clearedSinceLoad = false;
+      removedStrokeIds.clear();
+      removedMarkerIds.clear();
     }
     redoStack.push(action);
     updateTools();
     render();
+    notifyPresence();
   }
 
   function redo() {
     if (activePointerId !== null) return;
     const action = redoStack.pop();
     if (!action) return;
-    if (action.type === 'stroke') strokes.push(action.stroke);
-    else if (action.type === 'marker') markers.push(action.marker);
+    if (action.type === 'stroke') {
+      strokes.push(action.stroke);
+      removedStrokeIds.delete(action.stroke.id);
+    } else if (action.type === 'marker') {
+      markers.push(action.marker);
+      removedMarkerIds.delete(action.marker.id);
+    }
     else {
       strokes = [];
       markers = [];
+      clearedSinceLoad = true;
     }
     undoStack.push(action);
     updateTools();
     render();
+    notifyPresence();
   }
 
   function finishStroke(event) {
@@ -505,6 +825,7 @@ export function createGiftDrawing(canvas, {
     activePointerId = null;
     recordAction({ type: 'stroke', stroke });
     render();
+    notifyPresence();
   }
 
   function setMode(nextMode) {
@@ -513,6 +834,7 @@ export function createGiftDrawing(canvas, {
       ? 'Chạm vào sơ đồ để đặt số tiếp theo.'
       : 'Vẽ các nét; sau khi nhấc bút, nét sẽ được làm thẳng.';
     updateTools();
+    notifyPresence();
   }
 
   canvas.addEventListener('pointerdown', event => {
@@ -524,30 +846,42 @@ export function createGiftDrawing(canvas, {
         status.textContent = `Đã đạt giới hạn ${MAX_MARKERS} số trên sơ đồ.`;
         return;
       }
-      const marker = { number: markers.length + 1, ...point };
+      const marker = { id: createDrawingItemId(), ...getIdentityFields(), number: markers.length + 1, ...point };
       markers.push(marker);
       recordAction({ type: 'marker', marker });
       render();
+      notifyPresence();
       status.textContent = `Đã đặt số ${marker.number}. Nhập ghi chú cùng số ở bên cạnh.`;
       return;
     }
 
     const stroke = {
+      id: createDrawingItemId(),
+      ...getIdentityFields(),
       color: colorInput.value,
       width: 3,
       points: [point]
     };
     strokes.push(stroke);
     activePointerId = event.pointerId;
+    cursor = point;
     redoStack.length = 0;
     canvas.setPointerCapture(event.pointerId);
     updateTools();
     render();
+    notifyPresence();
   });
 
   canvas.addEventListener('pointermove', event => {
-    if (event.pointerId !== activePointerId) return;
+    if (event.pointerId !== activePointerId) {
+      if (event.pointerType === 'mouse') {
+        cursor = pointFromEvent(event);
+        notifyPresence();
+      }
+      return;
+    }
     const nextPoint = pointFromEvent(event);
+    cursor = nextPoint;
     const stroke = strokes[strokes.length - 1];
     const previousPoint = stroke.points[stroke.points.length - 1];
     const bounds = canvas.getBoundingClientRect();
@@ -558,6 +892,7 @@ export function createGiftDrawing(canvas, {
     if (distance < 1.5) return;
     stroke.points.push(nextPoint);
     drawSegment(stroke, previousPoint, nextPoint);
+    notifyPresence();
   });
 
   canvas.addEventListener('pointerup', finishStroke);
@@ -573,35 +908,112 @@ export function createGiftDrawing(canvas, {
     });
     strokes = [];
     markers = [];
+    clearedSinceLoad = true;
     render();
+    notifyPresence();
   });
   penButton.addEventListener('click', () => setMode('draw'));
   numberButton.addEventListener('click', () => setMode(mode === 'number' ? 'draw' : 'number'));
   window.addEventListener('resize', render);
   updateTools();
 
-  return {
-    load(drawing) {
-      strokes = drawing?.strokes?.map(cloneStroke) || [];
-      markers = cloneMarkers(drawing?.markers || []);
-      undoStack.length = 0;
-      strokes.slice(-MAX_HISTORY).forEach(stroke => undoStack.push({ type: 'stroke', stroke }));
-      const markerHistoryCount = Math.max(0, MAX_HISTORY - undoStack.length);
-      if (markerHistoryCount) {
-        markers.slice(-markerHistoryCount).forEach(marker => undoStack.push({ type: 'marker', marker }));
-      }
-      redoStack.length = 0;
-      setMode('draw');
-      render();
-    },
-    getDrawing() {
-      const bounds = canvas.getBoundingClientRect();
-      return {
-        version: DRAWING_VERSION,
-        aspect: bounds.height ? bounds.width / bounds.height : 4 / 3,
-        strokes: strokes.map(cloneStroke),
-        markers: cloneMarkers(markers)
-      };
+  function load(drawing) {
+    const normalized = normalizeGiftDrawing(drawing);
+    strokes = normalized.strokes.map(cloneStroke);
+    markers = cloneMarkers(normalized.markers);
+    baselineStrokeIds = new Set(strokes.map(stroke => stroke.id));
+    baselineMarkerIds = new Set(markers.map(marker => marker.id));
+    persistedDeletedStrokeIds = normalized.deletedStrokeIds;
+    persistedDeletedMarkerIds = normalized.deletedMarkerIds;
+    removedStrokeIds.clear();
+    removedMarkerIds.clear();
+    clearedSinceLoad = false;
+    collaborators = [];
+    cursor = null;
+    undoStack.length = 0;
+    strokes.slice(-MAX_HISTORY).forEach(stroke => undoStack.push({ type: 'stroke', stroke }));
+    const markerHistoryCount = Math.max(0, MAX_HISTORY - undoStack.length);
+    if (markerHistoryCount) {
+      markers.slice(-markerHistoryCount).forEach(marker => undoStack.push({ type: 'marker', marker }));
     }
+    redoStack.length = 0;
+    setMode('draw');
+    render();
+  }
+
+  function mergeRemoteDrawing(drawing) {
+    const remote = normalizeGiftDrawing(drawing);
+    const pendingStrokes = strokes.filter(stroke =>
+      !baselineStrokeIds.has(stroke.id) && !removedStrokeIds.has(stroke.id)
+    );
+    const pendingMarkers = markers.filter(marker =>
+      !baselineMarkerIds.has(marker.id) && !removedMarkerIds.has(marker.id)
+    );
+    const nextStrokes = clearedSinceLoad
+      ? pendingStrokes
+      : remote.strokes.filter(stroke => !removedStrokeIds.has(stroke.id));
+    const nextMarkers = clearedSinceLoad
+      ? pendingMarkers
+      : remote.markers.filter(marker => !removedMarkerIds.has(marker.id));
+    strokes = [...nextStrokes, ...pendingStrokes.filter(stroke =>
+      !nextStrokes.some(existing => existing.id === stroke.id)
+    )];
+    markers = [...nextMarkers, ...pendingMarkers.filter(marker =>
+      !nextMarkers.some(existing => existing.id === marker.id)
+    )].map((marker, index) => ({ ...marker, number: index + 1 }));
+    baselineStrokeIds = new Set(remote.strokes.map(stroke => stroke.id));
+    baselineMarkerIds = new Set(remote.markers.map(marker => marker.id));
+    persistedDeletedStrokeIds = [...new Set([...persistedDeletedStrokeIds, ...remote.deletedStrokeIds])]
+      .slice(-MAX_TOMBSTONES);
+    persistedDeletedMarkerIds = [...new Set([...persistedDeletedMarkerIds, ...remote.deletedMarkerIds])]
+      .slice(-MAX_TOMBSTONES);
+    render();
+    updateTools();
+  }
+
+  function setCollaborators(nextCollaborators) {
+    collaborators = (Array.isArray(nextCollaborators) ? nextCollaborators : [])
+      .filter(peer => peer && typeof peer.uid === 'string' && peer.uid.length <= 128)
+      .map(peer => {
+        const drawing = {
+          version: DRAWING_VERSION,
+          strokes: Array.isArray(peer.draftStrokes) ? peer.draftStrokes.slice(0, MAX_STROKES) : [],
+          markers: Array.isArray(peer.draftMarkers) ? peer.draftMarkers.slice(0, MAX_MARKERS) : []
+        };
+        const validDraft = isValidGiftDrawing(drawing);
+        const activeDrawing = peer.activeStroke
+          ? { version: DRAWING_VERSION, strokes: [peer.activeStroke], markers: [] }
+          : null;
+        return {
+          ...peer,
+          name: typeof peer.name === 'string' ? peer.name.slice(0, 40) : 'Người dùng',
+          color: /^#[\da-f]{6}$/i.test(peer.color || '') ? peer.color : getGiftDrawingCollaboratorColor(peer.uid),
+          cursor: isValidPoint(peer.cursor) ? peer.cursor : null,
+          isDrawing: peer.isDrawing === true,
+          clearRequested: peer.clearRequested === true,
+          removedStrokeIds: Array.isArray(peer.removedStrokeIds)
+            ? peer.removedStrokeIds.filter(id => typeof id === 'string' && id.length > 0 && id.length <= 128).slice(-MAX_TOMBSTONES)
+            : [],
+          removedMarkerIds: Array.isArray(peer.removedMarkerIds)
+            ? peer.removedMarkerIds.filter(id => typeof id === 'string' && id.length > 0 && id.length <= 128).slice(-MAX_TOMBSTONES)
+            : [],
+          draftStrokes: validDraft ? normalizeGiftDrawing(drawing).strokes : [],
+          draftMarkers: validDraft ? normalizeGiftDrawing(drawing).markers : [],
+          activeStroke: activeDrawing && isValidGiftDrawing(activeDrawing)
+            ? normalizeGiftDrawing(activeDrawing).strokes[0]
+            : null
+        };
+      });
+    render();
+  }
+
+  return {
+    load,
+    mergeRemoteDrawing,
+    setCollaborators,
+    getPresenceState,
+    getCollaborators: () => collaborators,
+    getCollaborativeDrawing: options => mergedCollaborativeDrawing(collaborators, options),
+    getDrawing
   };
 }
