@@ -163,6 +163,16 @@
             >
               ＋ Ghi nhận giao dịch vàng
             </button>
+            <button
+              class="btn secondary gift-draw-button"
+              id="giftDrawPlan"
+              type="button"
+              hidden
+              disabled
+              aria-label="Vẽ sơ đồ gói quà"
+            >
+              ✎ Vẽ sơ đồ
+            </button>
             <button class="btn" id="addBtn" type="button">
               ＋ Thêm khoản chi
             </button>
@@ -923,6 +933,130 @@
           </button>
         </div>
         <form id="giftModalForm"></form>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="giftDrawingBackdrop">
+      <div
+        class="modal gift-drawing-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="giftDrawingTitle"
+        aria-describedby="giftDrawingInstructions"
+      >
+        <div class="modal-head">
+          <h2 id="giftDrawingTitle">Vẽ sơ đồ gói quà</h2>
+          <button
+            class="close"
+            id="closeGiftDrawing"
+            type="button"
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
+        </div>
+        <p class="eyebrow gift-drawing-instructions" id="giftDrawingInstructions">
+          Vẽ bằng chuột hoặc ngón tay; nét sẽ được làm thẳng khi nhấc bút.
+          Chọn Đánh số rồi chạm vào sơ đồ để đặt số; mỗi dòng ghi chú ứng với
+          một số.
+        </p>
+        <div class="gift-drawing-tools">
+          <button
+            class="btn secondary gift-drawing-history"
+            id="giftDrawingUndo"
+            type="button"
+            aria-label="Quay lại"
+            title="Quay lại"
+            disabled
+          >
+            ↶
+          </button>
+          <button
+            class="btn secondary gift-drawing-history"
+            id="giftDrawingRedo"
+            type="button"
+            aria-label="Đi tới"
+            title="Đi tới"
+            disabled
+          >
+            ↷
+          </button>
+          <button
+            class="btn secondary"
+            id="giftDrawingPen"
+            type="button"
+            aria-pressed="true"
+          >
+            Vẽ nét
+          </button>
+          <button
+            class="btn secondary"
+            id="giftDrawingNumber"
+            type="button"
+            aria-pressed="false"
+          >
+            # Đánh số
+          </button>
+          <button
+            class="btn secondary"
+            id="giftDrawingClear"
+            type="button"
+            disabled
+          >
+            Xóa bản vẽ
+          </button>
+          <label class="gift-drawing-color" for="giftDrawingColor">
+            Màu nét
+            <input id="giftDrawingColor" type="color" value="#172554" />
+          </label>
+        </div>
+        <p
+          class="eyebrow gift-drawing-status"
+          id="giftDrawingStatus"
+          role="status"
+          aria-live="polite"
+        ></p>
+        <div class="gift-drawing-layout">
+          <div class="gift-drawing-canvas-wrap">
+            <canvas
+              class="gift-drawing-canvas"
+              id="giftDrawingCanvas"
+              tabindex="0"
+              aria-label="Vùng vẽ sơ đồ gói quà"
+            ></canvas>
+          </div>
+          <div class="gift-drawing-annotations">
+            <div class="field">
+              <label for="giftDrawingCaption">Người nhận / tiêu đề</label>
+              <input
+                id="giftDrawingCaption"
+                maxlength="120"
+                placeholder="Ví dụ: Ông Ngoại, Anh Hải, Bố Mẹ"
+              />
+            </div>
+            <div class="field">
+              <label for="giftDrawingNotes">
+                Ghi chú theo số (mỗi dòng một mục)
+              </label>
+              <textarea
+                id="giftDrawingNotes"
+                maxlength="10000"
+                rows="8"
+                placeholder="Cà phê sữa Laura NKA: 50K&#10;Bánh Cosy: 41K&#10;Trà xanh Đài Loan: 65K"
+              ></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions gift-drawing-actions">
+          <button class="btn secondary" id="exportGiftDrawing" type="button">
+            Xuất hình
+          </button>
+          <button class="btn secondary" id="cancelGiftDrawing" type="button">
+            Hủy
+          </button>
+          <button class="btn" id="saveGiftDrawing" type="button" disabled>
+            Lưu sơ đồ
+          </button>
+        </div>
       </div>
     </div>
     <div class="modal-backdrop" id="goldAdjustmentBackdrop">

@@ -1,7 +1,7 @@
 import { $ } from './data.js';
 export function initNavigation(){
  const titles={reports:'Báo cáo tháng',gold:'Quỹ vàng',gifts:'Quà Tết',funds:'Nguồn tiền'};
- function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));$('pageTitle').textContent=titles[page]||'Gia Đình';$('reportCurrentBalanceCard').hidden=page!=='reports';$('appTopbar').classList.toggle('report-mode',page==='reports');$('addBtn').hidden=page==='gold'||page==='gifts';$('goldPurchaseToggle').hidden=page!=='gold';}
+ function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));$('pageTitle').textContent=titles[page]||'Gia Đình';$('reportCurrentBalanceCard').hidden=page!=='reports';$('appTopbar').classList.toggle('report-mode',page==='reports');$('addBtn').hidden=page==='gold'||page==='gifts';$('goldPurchaseToggle').hidden=page!=='gold';$('giftDrawPlan').hidden=page!=='gifts';}
  $('appShell').addEventListener('click',e=>{
   const b=e.target.closest('button[data-page]');
   if(!b)return;

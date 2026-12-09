@@ -26,6 +26,15 @@ export function renderGiftLists(list, ready) {
   $('giftTotalBalanceStatus').className = `gift-balance-state${totalBalance < 0 ? ' negative' : ''}`;
   $('giftAddIncome').disabled = !ready || !list;
   $('giftAddProduct').disabled = !ready || !list;
+  $('giftDrawPlan').disabled = !ready || !list;
+  const drawing = list?.drawing;
+  const hasSavedDrawing = drawing && (
+    (Array.isArray(drawing.strokes) && drawing.strokes.length)
+    || (Array.isArray(drawing.markers) && drawing.markers.length)
+    || (typeof drawing.notes === 'string' && drawing.notes.trim())
+    || (typeof drawing.title === 'string' && drawing.title.trim())
+  );
+  $('giftDrawPlan').textContent = hasSavedDrawing ? '✎ Sửa sơ đồ' : '✎ Vẽ sơ đồ';
   $('giftEntryCount').textContent = `${entries.length} khoản`;
   $('giftProductCount').textContent = `${products.length} sản phẩm`;
   if (!list) {

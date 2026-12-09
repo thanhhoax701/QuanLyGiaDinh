@@ -7,11 +7,14 @@ import { openModal, closeModal, fillCategories } from './modules/modal.js';
 import { initNavigation } from './modules/navigation.js';
 import { exportMonthlyReport, readTransactionsFile } from './modules/excel.js';
 import { closeGiftForm, openGiftForm, renderGiftLists } from './modules/gifts.js';
+import { createGiftDrawing, exportGiftDrawingImage, isValidGiftDrawing } from './modules/gift-drawing.js';
 
 let transactions = [];
 let goldPurchases = [];
 let goldContributions = [];
 let giftBaskets = [];
+const quarantinedGiftDrawings = new Map();
+const reportedInvalidGiftDrawings = new Set();
 const GIFT_LIST_ID = 'gift-list';
 let cloudReady = false;
 let goldCloudReady = false;
@@ -29,6 +32,15 @@ let giftBasketsCloudReady = false;
 let giftBasketMigrationInProgress = false;
 const goldContributionColumnPicker = $('goldContributionColumnPicker');
 const visibleContributionColumns = getVisibleContributionColumns();
+const giftDrawingEditor = createGiftDrawing($('giftDrawingCanvas'), {
+  colorInput: $('giftDrawingColor'),
+  undoButton: $('giftDrawingUndo'),
+  redoButton: $('giftDrawingRedo'),
+  clearButton: $('giftDrawingClear'),
+  penButton: $('giftDrawingPen'),
+  numberButton: $('giftDrawingNumber'),
+  status: $('giftDrawingStatus')
+});
 goldContributionColumnPicker.querySelectorAll('[data-contribution-column-toggle]').forEach(input => {
   input.checked = visibleContributionColumns.has(input.dataset.contributionColumnToggle);
 });
@@ -212,12 +224,16 @@ function consolidateGiftBaskets(baskets) {
     ...baskets.map(basket => Number(basket.reportSurplusCredited) || 0),
     0
   );
+  const drawing = baskets
+    .map(basket => basket.drawing || quarantinedGiftDrawings.get(basket.id))
+    .find(Boolean);
   return {
     id: GIFT_LIST_ID,
     name: 'Danh sách Quà Tết',
     entries,
     products,
-    reportSurplusCredited
+    reportSurplusCredited,
+    ...(drawing ? { drawing } : {})
   };
 }
 
@@ -226,7 +242,7 @@ function isCanonicalGiftList(baskets) {
 }
 
 function decodeGiftBaskets(value) {
-  if (value === null) return [];
+  if (value === null) return { baskets: [], invalidDrawingIds: [] };
   if (!Array.isArray(value) || value.some(basket =>
     !basket || typeof basket !== 'object' || typeof basket.id !== 'string' || typeof basket.name !== 'string'
     || (basket.products !== undefined && (!Array.isArray(basket.products) || basket.products.some(product =>
@@ -238,11 +254,24 @@ function decodeGiftBaskets(value) {
   )) {
     throw new Error('Dữ liệu Quà Tết trên Firebase không hợp lệ.');
   }
-  return value.map(basket => ({
-    ...basket,
-    products: Array.isArray(basket.products) ? basket.products : [],
-    entries: Array.isArray(basket.entries) ? basket.entries : []
-  }));
+  const invalidDrawingIds = [];
+  const baskets = value.map(basket => {
+    const { drawing, ...record } = basket;
+    const validDrawing = drawing !== undefined && isValidGiftDrawing(drawing);
+    if (drawing !== undefined && !validDrawing) {
+      quarantinedGiftDrawings.set(basket.id, drawing);
+      invalidDrawingIds.push(basket.id);
+    } else {
+      quarantinedGiftDrawings.delete(basket.id);
+    }
+    return {
+      ...record,
+      ...(validDrawing ? { drawing } : {}),
+      products: Array.isArray(basket.products) ? basket.products : [],
+      entries: Array.isArray(basket.entries) ? basket.entries : []
+    };
+  });
+  return { baskets, invalidDrawingIds };
 }
 
 async function saveGiftList(list, message) {
@@ -251,7 +280,16 @@ async function saveGiftList(list, message) {
     return false;
   }
   try {
-    await writeGiftBasketChanges([list]);
+    const hasReplacementDrawing = list.drawing !== undefined && isValidGiftDrawing(list.drawing);
+    const quarantinedDrawing = quarantinedGiftDrawings.get(list.id);
+    const record = !hasReplacementDrawing && quarantinedDrawing !== undefined
+      ? { ...list, drawing: quarantinedDrawing }
+      : list;
+    await writeGiftBasketChanges([record]);
+    if (hasReplacementDrawing) {
+      quarantinedGiftDrawings.delete(list.id);
+      reportedInvalidGiftDrawings.delete(list.id);
+    }
     giftBaskets = [list];
     renderGiftLists(list, giftBasketsCloudReady);
     if (message) toast(message);
@@ -265,6 +303,56 @@ async function saveGiftList(list, message) {
   }
 }
 
+function openGiftDrawing() {
+  const list = giftBaskets[0];
+  if (!list) {
+    toast('Danh sách Quà Tết chưa sẵn sàng để vẽ sơ đồ.');
+    return;
+  }
+  $('giftDrawingBackdrop').classList.add('show');
+  giftDrawingEditor.load(isValidGiftDrawing(list.drawing) ? list.drawing : undefined);
+  if (quarantinedGiftDrawings.has(list.id)) {
+    $('giftDrawingStatus').textContent = 'Sơ đồ cũ không đọc được; hãy vẽ lại để thay thế.';
+  }
+  $('giftDrawingCaption').value = list.drawing?.title || '';
+  $('giftDrawingNotes').value = list.drawing?.notes || '';
+  $('saveGiftDrawing').disabled = !giftBasketsCloudReady;
+  $('giftDrawingCanvas').focus();
+}
+
+function closeGiftDrawing() {
+  $('giftDrawingBackdrop').classList.remove('show');
+  $('giftDrawPlan').focus();
+}
+
+async function exportCurrentGiftDrawing() {
+  const drawing = {
+    ...giftDrawingEditor.getDrawing(),
+    title: $('giftDrawingCaption').value.trim(),
+    notes: $('giftDrawingNotes').value.trim()
+  };
+  if (!isValidGiftDrawing(drawing)) {
+    toast('Sơ đồ vượt giới hạn hỗ trợ. Hãy xóa bớt nét hoặc ghi chú rồi thử lại.');
+    return;
+  }
+
+  try {
+    const image = exportGiftDrawingImage(drawing);
+    const blob = await new Promise(resolve => image.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Không thể mã hóa sơ đồ thành ảnh PNG.');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'so-do-qua-tet.png';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('Đã xuất sơ đồ Quà Tết ra ảnh PNG.');
+  } catch (error) {
+    console.error('Không thể xuất sơ đồ Quà Tết:', error);
+    toast(error.message || 'Xuất hình sơ đồ Quà Tết thất bại.');
+  }
+}
+
 function startGiftBasketSync() {
   stopGiftBasketListener?.();
   giftBasketsCloudReady = false;
@@ -273,7 +361,18 @@ function startGiftBasketSync() {
   stopGiftBasketListener = observeGiftBaskets(async remoteBaskets => {
     let nextBaskets;
     try {
-      nextBaskets = decodeGiftBaskets(remoteBaskets);
+      const decoded = decodeGiftBaskets(remoteBaskets);
+      nextBaskets = decoded.baskets;
+      const invalidDrawingIds = new Set(decoded.invalidDrawingIds);
+      decoded.invalidDrawingIds.forEach(id => {
+        if (reportedInvalidGiftDrawings.has(id)) return;
+        reportedInvalidGiftDrawings.add(id);
+        console.error(`Sơ đồ Quà Tết của danh sách ${id} không đọc được.`);
+        toast('Sơ đồ cũ không đọc được; dữ liệu thu/chi vẫn được tải. Bạn có thể vẽ lại để thay thế.');
+      });
+      for (const id of reportedInvalidGiftDrawings) {
+        if (!invalidDrawingIds.has(id)) reportedInvalidGiftDrawings.delete(id);
+      }
     } catch (error) {
       giftBasketsCloudReady = false;
       console.error('Dữ liệu Quà Tết trên Firebase không hợp lệ:', error);
@@ -659,6 +758,8 @@ function startTransactionSync(user) {
   goldPurchases = [];
   goldContributions = [];
   giftBaskets = [];
+  quarantinedGiftDrawings.clear();
+  reportedInvalidGiftDrawings.clear();
   giftBasketMigrationInProgress = false;
   saveMergedContributionMonthGroups([]);
   applyHouseholdSettings(null);
@@ -1432,6 +1533,9 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && $('giftModalBackdrop').classList.contains('show')) {
     closeGiftForm();
   }
+  if (event.key === 'Escape' && $('giftDrawingBackdrop').classList.contains('show')) {
+    closeGiftDrawing();
+  }
 });
 
 $('exportReportBtn').addEventListener('click', () => {
@@ -1560,6 +1664,36 @@ document.addEventListener('click', event => {
 
 $('giftAddIncome').addEventListener('click', () => openGiftForm('entry', { type: 'income' }));
 $('giftAddProduct').addEventListener('click', () => openGiftForm('product'));
+$('giftDrawPlan').addEventListener('click', openGiftDrawing);
+$('closeGiftDrawing').addEventListener('click', closeGiftDrawing);
+$('cancelGiftDrawing').addEventListener('click', closeGiftDrawing);
+$('exportGiftDrawing').addEventListener('click', exportCurrentGiftDrawing);
+$('giftDrawingBackdrop').addEventListener('click', event => {
+  if (event.target === $('giftDrawingBackdrop')) closeGiftDrawing();
+});
+$('saveGiftDrawing').addEventListener('click', async () => {
+  const list = giftBaskets[0];
+  if (!list) {
+    toast('Danh sách Quà Tết chưa sẵn sàng để lưu sơ đồ.');
+    return;
+  }
+  if (!giftBasketsCloudReady) {
+    toast('Firebase chưa sẵn sàng; sơ đồ chưa được lưu. Vui lòng thử lại sau.');
+    return;
+  }
+  const drawing = {
+    ...giftDrawingEditor.getDrawing(),
+    title: $('giftDrawingCaption').value.trim(),
+    notes: $('giftDrawingNotes').value.trim()
+  };
+  if (!isValidGiftDrawing(drawing)) {
+    toast('Sơ đồ vượt giới hạn hỗ trợ. Hãy xóa bớt nét rồi thử lại.');
+    return;
+  }
+  if (await saveGiftList({ ...list, drawing }, 'Đã lưu sơ đồ Quà Tết.')) {
+    closeGiftDrawing();
+  }
+});
 for (const [toggleId, contentId] of [
   ['giftIncomeToggle', 'giftIncomeContent'],
   ['giftProductToggle', 'giftProductContent']
@@ -1674,6 +1808,8 @@ observeAuth(user => {
     goldPurchases = [];
     goldContributions = [];
     giftBaskets = [];
+    quarantinedGiftDrawings.clear();
+    reportedInvalidGiftDrawings.clear();
     giftBasketMigrationInProgress = false;
     saveMergedContributionMonthGroups([]);
     applyHouseholdSettings(null);
