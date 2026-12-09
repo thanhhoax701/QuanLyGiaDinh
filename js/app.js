@@ -51,6 +51,7 @@ const giftDrawingEditor = createGiftDrawing($('giftDrawingCanvas'), {
   redoButton: $('giftDrawingRedo'),
   clearButton: $('giftDrawingClear'),
   penButton: $('giftDrawingPen'),
+  eraserButton: $('giftDrawingEraser'),
   numberButton: $('giftDrawingNumber'),
   status: $('giftDrawingStatus'),
   getIdentity: () => currentAuthUser ? {

@@ -1847,6 +1847,10 @@ td {
   cursor: copy
 }
 
+.gift-drawing-canvas.eraser-mode {
+  cursor: cell
+}
+
 .gift-drawing-status {
   min-height: 1em;
   margin: 0;

@@ -955,6 +955,7 @@
         </div>
         <p class="eyebrow gift-drawing-instructions" id="giftDrawingInstructions">
           Vẽ bằng chuột hoặc ngón tay; nét sẽ được làm thẳng khi nhấc bút.
+          Chọn Tẩy nét rồi chạm hoặc kéo qua đường cần xóa; có thể hoàn tác.
           Chọn Đánh số rồi chạm vào sơ đồ để đặt số; mỗi dòng ghi chú ứng với
           một số.
         </p>
@@ -989,6 +990,15 @@
           </button>
           <button
             class="btn secondary"
+            id="giftDrawingEraser"
+            type="button"
+            aria-pressed="false"
+            title="Tẩy nét"
+          >
+            Tẩy nét
+          </button>
+          <button
+            class="btn secondary"
             id="giftDrawingNumber"
             type="button"
             aria-pressed="false"
@@ -1005,7 +1015,7 @@
           </button>
           <label class="gift-drawing-color" for="giftDrawingColor">
             Màu nét
-            <input id="giftDrawingColor" type="color" value="#172554" />
+            <input id="giftDrawingColor" type="color" value="#000000" />
           </label>
         </div>
         <p

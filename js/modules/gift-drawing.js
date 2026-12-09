@@ -491,6 +491,7 @@ export function createGiftDrawing(canvas, {
   redoButton,
   clearButton,
   penButton,
+  eraserButton,
   numberButton,
   status,
   getIdentity = () => null,
@@ -502,6 +503,7 @@ export function createGiftDrawing(canvas, {
   let strokes = [];
   let markers = [];
   let activePointerId = null;
+  let activeErase = null;
   let mode = 'draw';
   let cursor = null;
   let clearedSinceLoad = false;
@@ -531,7 +533,9 @@ export function createGiftDrawing(canvas, {
   }
 
   function getPresenceState() {
-    const activeStroke = activePointerId === null ? null : strokes[strokes.length - 1];
+    const activeStroke = activePointerId === null || activeErase
+      ? null
+      : strokes[strokes.length - 1];
     return {
       cursor,
       isDrawing: activePointerId !== null,
@@ -626,8 +630,10 @@ export function createGiftDrawing(canvas, {
     redoButton.disabled = activePointerId !== null || redoStack.length === 0;
     clearButton.disabled = activePointerId !== null || empty;
     penButton.setAttribute('aria-pressed', String(mode === 'draw'));
+    eraserButton.setAttribute('aria-pressed', String(mode === 'erase'));
     numberButton.setAttribute('aria-pressed', String(mode === 'number'));
     canvas.classList.toggle('number-mode', mode === 'number');
+    canvas.classList.toggle('eraser-mode', mode === 'erase');
   }
 
   function render() {
@@ -646,7 +652,11 @@ export function createGiftDrawing(canvas, {
     context.lineCap = 'round';
     context.lineJoin = 'round';
 
+    const remotelyRemovedStrokeIds = new Set(
+      collaborators.flatMap(peer => peer.removedStrokeIds || [])
+    );
     strokes.forEach(stroke => {
+      if (remotelyRemovedStrokeIds.has(stroke.id)) return;
       context.beginPath();
       context.strokeStyle = stroke.color;
       context.lineWidth = stroke.width;
@@ -694,7 +704,7 @@ export function createGiftDrawing(canvas, {
       context.lineJoin = 'round';
       const peerStrokes = [...(peer.draftStrokes || []), ...(peer.activeStroke ? [peer.activeStroke] : [])];
       peerStrokes.forEach(stroke => {
-        if (localStrokeIds.has(stroke.id) || !stroke.points?.length) return;
+        if (localStrokeIds.has(stroke.id) || remotelyRemovedStrokeIds.has(stroke.id) || !stroke.points?.length) return;
         context.beginPath();
         stroke.points.forEach((point, index) => {
           if (index === 0) context.moveTo(point.x * width, point.y * height);
@@ -781,8 +791,15 @@ export function createGiftDrawing(canvas, {
     } else if (action.type === 'marker') {
       removeByReference(markers, action.marker);
       removedMarkerIds.add(action.marker.id);
-    }
-    else {
+    } else if (action.type === 'erase') {
+      action.strokes
+        .slice()
+        .sort((left, right) => left.index - right.index)
+        .forEach(({ stroke, index }) => {
+          strokes.splice(Math.min(index, strokes.length), 0, stroke);
+          removedStrokeIds.delete(stroke.id);
+        });
+    } else {
       strokes = action.strokes.map(cloneStroke);
       markers = cloneMarkers(action.markers);
       clearedSinceLoad = false;
@@ -805,8 +822,12 @@ export function createGiftDrawing(canvas, {
     } else if (action.type === 'marker') {
       markers.push(action.marker);
       removedMarkerIds.delete(action.marker.id);
-    }
-    else {
+    } else if (action.type === 'erase') {
+      action.strokes.forEach(({ stroke }) => {
+        removeByReference(strokes, stroke);
+        removedStrokeIds.add(stroke.id);
+      });
+    } else {
       strokes = [];
       markers = [];
       clearedSinceLoad = true;
@@ -817,8 +838,19 @@ export function createGiftDrawing(canvas, {
     notifyPresence();
   }
 
-  function finishStroke(event) {
+  function finishPointer(event) {
     if (event.pointerId !== activePointerId) return;
+    if (activeErase) {
+      const erasedStrokes = activeErase.strokes;
+      activeErase = null;
+      activePointerId = null;
+      if (erasedStrokes.length) recordAction({ type: 'erase', strokes: erasedStrokes });
+      else updateTools();
+      render();
+      notifyPresence();
+      return;
+    }
+
     const stroke = strokes[strokes.length - 1];
     const bounds = canvas.getBoundingClientRect();
     stroke.points = straightenPoints(stroke.points, bounds.width, bounds.height);
@@ -832,9 +864,36 @@ export function createGiftDrawing(canvas, {
     mode = nextMode;
     status.textContent = mode === 'number'
       ? 'Chạm vào sơ đồ để đặt số tiếp theo.'
-      : 'Vẽ các nét; sau khi nhấc bút, nét sẽ được làm thẳng.';
+      : mode === 'erase'
+        ? 'Chạm hoặc kéo cục tẩy qua nét cần xóa; có thể hoàn tác.'
+        : 'Vẽ các nét; sau khi nhấc bút, nét sẽ được làm thẳng.';
     updateTools();
     notifyPresence();
+  }
+
+  function eraseAtPoint(point) {
+    if (!activeErase) return false;
+    const bounds = canvas.getBoundingClientRect();
+    const eraserRadius = 14;
+    let erased = false;
+    strokes.slice().forEach(stroke => {
+      if (activeErase.erasedIds.has(stroke.id)) return;
+      const lastIndex = stroke.points.length - 1;
+      for (let index = 0; index <= lastIndex; index += 1) {
+        const start = stroke.points[index];
+        const end = stroke.points[Math.min(index + 1, lastIndex)];
+        if (pointSegmentDistance(point, start, end, bounds.width, bounds.height)
+          > eraserRadius + stroke.width / 2) continue;
+
+        activeErase.erasedIds.add(stroke.id);
+        activeErase.strokes.push({ stroke, index: activeErase.originalIndices.get(stroke.id) });
+        removeByReference(strokes, stroke);
+        removedStrokeIds.add(stroke.id);
+        erased = true;
+        break;
+      }
+    });
+    return erased;
   }
 
   canvas.addEventListener('pointerdown', event => {
@@ -852,6 +911,22 @@ export function createGiftDrawing(canvas, {
       render();
       notifyPresence();
       status.textContent = `Đã đặt số ${marker.number}. Nhập ghi chú cùng số ở bên cạnh.`;
+      return;
+    }
+
+    if (mode === 'erase') {
+      activePointerId = event.pointerId;
+      activeErase = {
+        strokes: [],
+        erasedIds: new Set(),
+        originalIndices: new Map(strokes.map((stroke, index) => [stroke.id, index]))
+      };
+      cursor = point;
+      canvas.setPointerCapture(event.pointerId);
+      eraseAtPoint(point);
+      updateTools();
+      render();
+      notifyPresence();
       return;
     }
 
@@ -882,6 +957,13 @@ export function createGiftDrawing(canvas, {
     }
     const nextPoint = pointFromEvent(event);
     cursor = nextPoint;
+    if (activeErase) {
+      const erased = eraseAtPoint(nextPoint);
+      if (erased) render();
+      notifyPresence();
+      return;
+    }
+
     const stroke = strokes[strokes.length - 1];
     const previousPoint = stroke.points[stroke.points.length - 1];
     const bounds = canvas.getBoundingClientRect();
@@ -895,8 +977,8 @@ export function createGiftDrawing(canvas, {
     notifyPresence();
   });
 
-  canvas.addEventListener('pointerup', finishStroke);
-  canvas.addEventListener('pointercancel', finishStroke);
+  canvas.addEventListener('pointerup', finishPointer);
+  canvas.addEventListener('pointercancel', finishPointer);
   undoButton.addEventListener('click', undo);
   redoButton.addEventListener('click', redo);
   clearButton.addEventListener('click', () => {
@@ -913,6 +995,7 @@ export function createGiftDrawing(canvas, {
     notifyPresence();
   });
   penButton.addEventListener('click', () => setMode('draw'));
+  eraserButton.addEventListener('click', () => setMode(mode === 'erase' ? 'draw' : 'erase'));
   numberButton.addEventListener('click', () => setMode(mode === 'number' ? 'draw' : 'number'));
   window.addEventListener('resize', render);
   updateTools();
