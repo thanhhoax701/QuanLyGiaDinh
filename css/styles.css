@@ -33,6 +33,31 @@ button {
   border: 0
 }
 
+details > summary {
+  list-style: none
+}
+
+details > summary::-webkit-details-marker {
+  display: none
+}
+
+details:not(.report-day) > summary::after {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  flex: 0 0 auto;
+  margin-left: 8px;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid currentColor;
+  content: "";
+  transition: transform .15s ease
+}
+
+details:not(.report-day)[open] > summary::after {
+  transform: rotate(90deg)
+}
+
 .app {
   display: flex;
   min-height: 100vh
@@ -68,6 +93,10 @@ button {
   font-size: 20px
 }
 
+.brand .settings-shortcut {
+  margin-left: auto
+}
+
 .nav {
   display: grid;
   gap: 6px
@@ -96,9 +125,36 @@ button {
 }
 
 .user-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin-top: auto;
   padding: 20px 10px 0;
   border-top: 1px solid #29405b
+}
+
+.settings-shortcut {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border-radius: 9px;
+  background: transparent;
+  color: #c9d5e6
+}
+
+.settings-shortcut:hover,
+.settings-shortcut.active,
+.settings-shortcut[aria-expanded="true"] {
+  background: #2675f5;
+  color: #fff
+}
+
+.settings-shortcut span {
+  font-size: 18px;
+  line-height: 1
 }
 
 .user {
@@ -555,6 +611,14 @@ td {
   box-shadow: 0 20px 70px #06172b55
 }
 
+.settings-modal {
+  width: min(760px, 100%)
+}
+
+.settings-modal-description {
+  margin: -8px 0 18px
+}
+
 .modal-head {
   display: flex;
   justify-content: space-between;
@@ -874,27 +938,22 @@ td {
   align-items: center;
   gap: 14px;
   cursor: pointer;
-  list-style: none;
   padding: 13px 15px
 }
 
-.report-day>summary::-webkit-details-marker {
-  display: none
-}
-
 .report-day>summary::before {
+  width: 0;
+  height: 0;
+  flex-shrink: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid currentColor;
   content: "";
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid #748198;
-  border-bottom: 2px solid #748198;
-  transform: rotate(-45deg);
-  transition: transform .15s;
-  flex-shrink: 0
+  transition: transform .15s ease
 }
 
 .report-day[open]>summary::before {
-  transform: rotate(45deg)
+  transform: rotate(90deg)
 }
 
 .report-day>summary:hover {
@@ -1648,13 +1707,29 @@ td {
   font-weight: 400
 }
 
-.gift-list-chevron {
-  color: var(--muted);
+.gift-list-chevron,
+.gold-section-chevron {
+  display: grid;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  place-items: center
+}
+
+.gift-list-chevron::before,
+.gold-section-chevron::before {
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid currentColor;
+  content: "";
   transition: transform .15s ease
 }
 
-.gift-list-toggle[aria-expanded="true"] .gift-list-chevron {
-  transform: rotate(180deg)
+.gift-list-toggle[aria-expanded="true"] .gift-list-chevron::before,
+.gold-fund-section.is-open .gold-section-chevron::before {
+  transform: rotate(90deg)
 }
 
 .gift-content-grid {
@@ -1689,12 +1764,12 @@ td {
 
 .gift-table th:last-child,
 .gift-table td:last-child {
-  width: 96px
+  width: 132px
 }
 
 .gift-table .actions {
   justify-content: flex-end;
-  flex-wrap: wrap
+  flex-wrap: nowrap
 }
 
 .gift-product-table th:last-child,
@@ -1791,18 +1866,6 @@ td {
   cursor: pointer
 }
 
-.gold-section-chevron {
-  display: block;
-  width: 9px;
-  height: 9px;
-  margin: -4px 2px 0 0;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  flex: 0 0 9px;
-  transform: rotate(45deg);
-  transition: transform .15s
-}
-
 .gold-section-header {
   margin-bottom: 0
 }
@@ -1843,12 +1906,7 @@ td {
   background: #fff;
   font-size: 12px;
   cursor: pointer;
-  list-style: none;
   white-space: nowrap
-}
-
-.gold-column-picker>summary::-webkit-details-marker {
-  display: none
 }
 
 .gold-column-picker-options {
@@ -1935,11 +1993,6 @@ td {
 .gold-fund-section.is-open .gold-section-content {
   display: block;
   margin-top: 10px
-}
-
-.gold-fund-section.is-open .gold-section-chevron {
-  transform: rotate(225deg);
-  margin-top: 4px
 }
 
 .gold-month-details {
@@ -2735,7 +2788,7 @@ main {
 
   #page-reports .file-panel-title .file-actions {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%
   }
 
@@ -2747,8 +2800,9 @@ main {
 
   #page-reports .file-actions .btn {
     width: 100%;
-    padding: 9px 8px;
-    font-size: 13px
+    padding: 8px 4px;
+    font-size: 12px;
+    white-space: nowrap
   }
 
   #page-reports .panel-title {
@@ -2983,6 +3037,11 @@ main {
     border: 0;
   }
 
+  .sidebar>.user-area .settings-shortcut {
+    position: static;
+    transform: none
+  }
+
   .nav {
     grid-column: 1/-1;
     grid-row: 2
@@ -3074,6 +3133,14 @@ main {
     gap: 8px
   }
 
+  .gift-list-heading > .btn {
+    display: none
+  }
+
+  .gift-list-heading:has(.gift-list-toggle[aria-expanded="true"]) > .btn {
+    display: block
+  }
+
   .gift-list-toggle {
     padding: 8px 4px
   }
@@ -3163,7 +3230,9 @@ main {
 
   .nav {
     position: fixed;
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
     z-index: 30;
     right: 0;
     bottom: 0;
@@ -3171,30 +3240,17 @@ main {
     width: 100%;
     margin: 0;
     padding: 7px 10px calc(7px + env(safe-area-inset-bottom));
-    overflow-x: auto;
-    overflow-y: hidden;
+    overflow: hidden;
     border-top: 1px solid #29405b;
     background: linear-gradient(180deg, #102b4e, #0b203a);
     box-shadow: 0 -6px 20px #102b4e1f;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-color: #9fb4d0 #0b203a;
-    scrollbar-width: thin;
   }
 
   .nav button {
-    flex: 0 0 72px;
+    min-width: 0;
     min-height: 50px;
     border-radius: 11px;
     color: #c9d5e6;
-  }
-
-  .nav::-webkit-scrollbar {
-    height: 4px
-  }
-
-  .nav::-webkit-scrollbar-thumb {
-    border-radius: 4px;
-    background: #9fb4d0
   }
 
   .nav button.active {
@@ -3655,7 +3711,7 @@ main {
 .account-menu {
   position: relative;
   display: block;
-  margin-left: auto;
+  margin-left: 0;
   flex: 0 1 auto;
   min-width: 0;
   font-size: 12px;
@@ -3669,13 +3725,8 @@ main {
   border-radius: 8px;
   color: #e4edf8;
   cursor: pointer;
-  list-style: none;
   overflow-wrap: anywhere;
   white-space: normal;
-}
-
-.account-menu>summary::-webkit-details-marker {
-  display: none
 }
 
 .account-menu[open]>summary {

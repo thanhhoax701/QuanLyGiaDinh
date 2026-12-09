@@ -28,7 +28,6 @@ export function renderGiftLists(list, ready) {
   $('giftAddProduct').disabled = !ready || !list;
   $('giftEntryCount').textContent = `${entries.length} khoản`;
   $('giftProductCount').textContent = `${products.length} sản phẩm`;
-  $('giftProductTotal').textContent = `Tổng Chi sản phẩm: ${money(listExpense(list))}`;
   if (!list) {
     $('giftEntryRows').innerHTML = '<tr><td class="empty" colspan="5">Chưa có khoản Thu nào.</td></tr>';
     $('giftProductRows').innerHTML = '<tr><td class="empty" colspan="5">Chưa có sản phẩm nào.</td></tr>';

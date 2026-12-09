@@ -30,27 +30,49 @@
                 required
               />
             </div>
-            <button class="forgot-password" id="forgotPasswordButton" type="button">
+            <button
+              class="forgot-password"
+              id="forgotPasswordButton"
+              type="button"
+            >
               Quên mật khẩu?
             </button>
             <p class="auth-error" id="authError" role="alert" hidden></p>
             <p class="auth-notice" id="authNotice" role="status" hidden></p>
-            <button class="btn" id="loginButton" type="submit">Đăng nhập</button>
+            <button class="btn" id="loginButton" type="submit">
+              Đăng nhập
+            </button>
           </form>
-          <div class="auth-divider"><span>Hoặc đăng nhập bằng Google</span></div>
+          <div class="auth-divider">
+            <span>Hoặc đăng nhập bằng Google</span>
+          </div>
           <button class="google-login" id="googleLoginButton" type="button">
             <svg aria-hidden="true" viewBox="0 0 48 48">
-              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/>
-              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.73 7.18l7.65 5.94c4.46-4.13 7.12-10.2 7.12-17.59Z"/>
-              <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.75-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z"/>
-              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.65-5.94c-2.13 1.43-4.86 2.3-8.25 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/>
+              <path
+                fill="#EA4335"
+                d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"
+              />
+              <path
+                fill="#4285F4"
+                d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.73 7.18l7.65 5.94c4.46-4.13 7.12-10.2 7.12-17.59Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.75-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z"
+              />
+              <path
+                fill="#34A853"
+                d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.65-5.94c-2.13 1.43-4.86 2.3-8.25 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"
+              />
             </svg>
             Đăng nhập bằng Google
           </button>
         </section>
         <section class="auth-view" id="forgotPasswordView" hidden>
           <h1>Quên mật khẩu?</h1>
-          <p class="auth-description">Nhập email tài khoản, Firebase sẽ gửi liên kết để đặt lại mật khẩu.</p>
+          <p class="auth-description">
+            Nhập email tài khoản, Firebase sẽ gửi liên kết để đặt lại mật khẩu.
+          </p>
           <form id="resetPasswordForm">
             <div class="field">
               <label for="resetEmail">Email</label
@@ -61,8 +83,18 @@
                 required
               />
             </div>
-            <p class="auth-error" id="resetPasswordError" role="alert" hidden></p>
-            <p class="auth-notice" id="resetPasswordNotice" role="status" hidden></p>
+            <p
+              class="auth-error"
+              id="resetPasswordError"
+              role="alert"
+              hidden
+            ></p>
+            <p
+              class="auth-notice"
+              id="resetPasswordNotice"
+              role="status"
+              hidden
+            ></p>
             <button class="btn" id="sendResetEmailButton" type="submit">
               Gửi liên kết đặt lại mật khẩu
             </button>
@@ -77,18 +109,27 @@
       <aside class="sidebar">
         <div class="brand">
           <span class="brand-mark">♡</span><span id="brandName">Gia Đình</span>
+          <button class="settings-shortcut" id="settingsShortcut" type="button" data-page="settings" aria-label="Cài đặt" title="Cài đặt" aria-haspopup="dialog" aria-controls="settingsBackdrop" aria-expanded="false">
+            <span aria-hidden="true">⚙</span>
+          </button>
         </div>
         <nav class="nav" id="nav">
-          <button class="active" data-page="reports"><span>▥</span>Báo cáo tháng</button>
+          <button class="active" data-page="reports">
+            <span>▥</span>Báo cáo tháng
+          </button>
           <button data-page="gold"><span>◈</span>Quỹ vàng</button>
           <button data-page="gifts"><span>🎁</span>Quà Tết</button>
           <button data-page="funds"><span>▱</span>Nguồn tiền</button>
-          <button data-page="settings"><span>⚙</span>Cài đặt</button>
         </nav>
         <div class="user-area">
           <details class="account-menu">
-            <summary id="signedInEmail" aria-label="Mở menu tài khoản"></summary>
-            <button class="logout" id="signOutBtn" type="button">↪ Đăng xuất</button>
+            <summary
+              id="signedInEmail"
+              aria-label="Mở menu tài khoản"
+            ></summary>
+            <button class="logout" id="signOutBtn" type="button">
+              ↪ Đăng xuất
+            </button>
           </details>
         </div>
       </aside>
@@ -100,12 +141,26 @@
             ><span id="pageTitle">Báo cáo tháng</span>
           </h1>
           <div class="report-current-balance" id="reportCurrentBalanceCard">
-            <span class="report-current-balance-label" id="reportCurrentBalanceLabel">Tổng dư hiện tại</span>
+            <span
+              class="report-current-balance-label"
+              id="reportCurrentBalanceLabel"
+              >Tổng dư hiện tại</span
+            >
             <strong id="reportCurrentBalance">0 ₫</strong>
-            <span class="report-current-balance-status" id="reportCurrentBalanceStatus">Đang dư</span>
+            <span
+              class="report-current-balance-status"
+              id="reportCurrentBalanceStatus"
+              >Đang dư</span
+            >
           </div>
           <div class="top-actions">
-            <button class="btn" id="goldPurchaseToggle" type="button" disabled hidden>
+            <button
+              class="btn"
+              id="goldPurchaseToggle"
+              type="button"
+              disabled
+              hidden
+            >
               ＋ Ghi nhận giao dịch vàng
             </button>
             <button class="btn" id="addBtn" type="button">
@@ -122,9 +177,27 @@
               </div>
               <div class="file-actions">
                 <input type="month" class="pill" id="reportMonth" />
-                <button class="btn secondary" id="reportDebtPaymentBtn" type="button">＋ Xóa nợ</button>
-                <button class="btn secondary" id="importReportBtn" type="button">Nhập Excel</button>
-                <button class="btn secondary" id="exportReportBtn" type="button">Xuất Excel</button>
+                <button
+                  class="btn secondary"
+                  id="reportDebtPaymentBtn"
+                  type="button"
+                >
+                  ＋ Xóa nợ
+                </button>
+                <button
+                  class="btn secondary"
+                  id="importReportBtn"
+                  type="button"
+                >
+                  Nhập Excel
+                </button>
+                <button
+                  class="btn secondary"
+                  id="exportReportBtn"
+                  type="button"
+                >
+                  Xuất Excel
+                </button>
               </div>
             </div>
             <div class="panel-title">
@@ -152,7 +225,9 @@
                 <h2>Lịch sử xóa nợ</h2>
                 <p>Tất cả khoản thanh toán, nhóm theo tháng</p>
               </div>
-              <span class="eyebrow" id="debtPaymentHistoryTotal">0 lần · 0 ₫</span>
+              <span class="eyebrow" id="debtPaymentHistoryTotal"
+                >0 lần · 0 ₫</span
+              >
             </div>
             <div class="table-wrap">
               <table class="debt-payment-history">
@@ -176,8 +251,12 @@
               <div class="gold-summary">
                 <div>
                   <span class="eyebrow">TỔNG ĐANG CÓ</span>
-                  <strong id="goldTotal" aria-describedby="goldTotalPurchased">0 chỉ</strong>
-                  <span id="goldTotalPurchased" role="tooltip">Đã mua 0 chỉ</span>
+                  <strong id="goldTotal" aria-describedby="goldTotalPurchased"
+                    >0 chỉ</strong
+                  >
+                  <span id="goldTotalPurchased" role="tooltip"
+                    >Đã mua 0 chỉ</span
+                  >
                 </div>
               </div>
               <div class="gold-contribution-summary">
@@ -188,7 +267,19 @@
             <section class="gold-fund-section">
               <div class="panel-title top-gap gold-section-header">
                 <div>
-                  <h2><button class="gold-section-toggle" type="button" data-gold-section-toggle aria-expanded="false">Dư vàng theo tháng<span class="gold-section-chevron" aria-hidden="true"></span></button></h2>
+                  <h2>
+                    <button
+                      class="gold-section-toggle"
+                      type="button"
+                      data-gold-section-toggle
+                      aria-expanded="false"
+                    >
+                      Dư vàng theo tháng<span
+                        class="gold-section-chevron"
+                        aria-hidden="true"
+                      ></span>
+                    </button>
+                  </h2>
                   <p>Số dư vàng = vàng đã mua - vàng đã lấy ra</p>
                 </div>
               </div>
@@ -199,7 +290,9 @@
                       <tr>
                         <th>Tháng</th>
                         <th class="gold-month-movement">Đã mua trong tháng</th>
-                        <th class="gold-month-movement">Đã lấy ra trong tháng</th>
+                        <th class="gold-month-movement">
+                          Đã lấy ra trong tháng
+                        </th>
                         <th>Dư vàng cuối tháng</th>
                         <th>Thao tác</th>
                       </tr>
@@ -213,35 +306,155 @@
             <section class="gold-fund-section">
               <div class="panel-title top-gap gold-section-header">
                 <div>
-                  <h2><button class="gold-section-toggle" type="button" data-gold-section-toggle aria-expanded="false">Danh sách tích góp<span class="gold-section-chevron" aria-hidden="true"></span></button></h2>
-                  <p>Tiền được tính bằng tổng KPI và Lương của cả hai; tổng đợt = Tiền + Quỹ + Heo + Bù - Nợ ± các điều chỉnh.</p>
+                  <h2>
+                    <button
+                      class="gold-section-toggle"
+                      type="button"
+                      data-gold-section-toggle
+                      aria-expanded="false"
+                    >
+                      Danh sách tích góp<span
+                        class="gold-section-chevron"
+                        aria-hidden="true"
+                      ></span>
+                    </button>
+                  </h2>
+                  <p>
+                    Tiền được tính bằng tổng KPI và Lương của cả hai; tổng đợt =
+                    Tiền + Quỹ + Heo + Bù - Nợ ± các điều chỉnh.
+                  </p>
                 </div>
                 <div class="gold-section-tools">
-                  <button class="btn secondary gold-merge-button" id="goldMergeMonths" type="button">Gộp tháng</button>
-                  <button class="btn secondary gold-merge-button" id="goldUngroupMonths" type="button" disabled>Bỏ gộp</button>
-                  <details class="gold-column-picker" id="goldContributionColumnPicker">
+                  <button
+                    class="btn secondary gold-merge-button"
+                    id="goldMergeMonths"
+                    type="button"
+                  >
+                    Gộp tháng
+                  </button>
+                  <button
+                    class="btn secondary gold-merge-button"
+                    id="goldUngroupMonths"
+                    type="button"
+                    disabled
+                  >
+                    Bỏ gộp
+                  </button>
+                  <details
+                    class="gold-column-picker"
+                    id="goldContributionColumnPicker"
+                  >
                     <summary>Cột hiển thị</summary>
                     <div class="gold-column-picker-options">
-                      <p class="gold-column-picker-note">Tháng và Thao tác luôn hiển thị.</p>
-                      <label><input type="checkbox" data-contribution-column-toggle="thanhHoaKpi" checked /> Thanh Hòa · KPI</label>
-                      <label><input type="checkbox" data-contribution-column-toggle="thanhHoaSalary" checked /> Thanh Hòa · Lương</label>
-                      <label><input type="checkbox" data-contribution-column-toggle="ngocYenKpi" checked /> Ngọc Yến · KPI</label>
-                      <label><input type="checkbox" data-contribution-column-toggle="ngocYenSalary" checked /> Ngọc Yến · Lương</label>
-                      <label><input type="checkbox" data-contribution-column-toggle="cash" checked /> Tiền</label>
-                      <label><input type="checkbox" data-contribution-column-toggle="fund" checked /> Quỹ</label>
-                      <label><input type="checkbox" data-contribution-column-toggle="pig" checked /> Heo</label>
-                      <label><input type="checkbox" data-contribution-column-toggle="extra" checked /> Bù</label>
-                      <label><input type="checkbox" data-contribution-column-toggle="debt" checked /> Nợ</label>
-                      <label><input type="checkbox" data-contribution-column-toggle="total" checked /> Tổng tiền</label>
-                      <label><input type="checkbox" data-contribution-column-toggle="purchaseDate" checked /> Ngày mua</label>
-                      <label><input type="checkbox" data-contribution-column-toggle="status" checked /> Trạng thái</label>
+                      <p class="gold-column-picker-note">
+                        Tháng và Thao tác luôn hiển thị.
+                      </p>
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="thanhHoaKpi"
+                          checked
+                        />
+                        Thanh Hòa · KPI</label
+                      >
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="thanhHoaSalary"
+                          checked
+                        />
+                        Thanh Hòa · Lương</label
+                      >
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="ngocYenKpi"
+                          checked
+                        />
+                        Ngọc Yến · KPI</label
+                      >
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="ngocYenSalary"
+                          checked
+                        />
+                        Ngọc Yến · Lương</label
+                      >
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="cash"
+                          checked
+                        />
+                        Tiền</label
+                      >
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="fund"
+                          checked
+                        />
+                        Quỹ</label
+                      >
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="pig"
+                          checked
+                        />
+                        Heo</label
+                      >
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="extra"
+                          checked
+                        />
+                        Bù</label
+                      >
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="debt"
+                          checked
+                        />
+                        Nợ</label
+                      >
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="total"
+                          checked
+                        />
+                        Tổng tiền</label
+                      >
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="purchaseDate"
+                          checked
+                        />
+                        Ngày mua</label
+                      >
+                      <label
+                        ><input
+                          type="checkbox"
+                          data-contribution-column-toggle="status"
+                          checked
+                        />
+                        Trạng thái</label
+                      >
                     </div>
                   </details>
                 </div>
               </div>
               <div class="gold-section-content" id="goldContributionContent">
                 <div class="table-wrap">
-                  <table class="gold-contribution-table" id="goldContributionTable">
+                  <table
+                    class="gold-contribution-table"
+                    id="goldContributionTable"
+                  >
                     <colgroup>
                       <col data-column="month" />
                       <col data-column="thanhHoaKpi" />
@@ -261,8 +474,12 @@
                     <thead>
                       <tr>
                         <th rowspan="2" data-column="month">Tháng</th>
-                        <th colspan="2" data-column-group="thanhHoa">Thanh Hòa</th>
-                        <th colspan="2" data-column-group="ngocYen">Ngọc Yến</th>
+                        <th colspan="2" data-column-group="thanhHoa">
+                          Thanh Hòa
+                        </th>
+                        <th colspan="2" data-column-group="ngocYen">
+                          Ngọc Yến
+                        </th>
                         <th rowspan="2" data-column="cash">Tiền</th>
                         <th rowspan="2" data-column="fund">Quỹ</th>
                         <th rowspan="2" data-column="pig">Heo</th>
@@ -283,7 +500,10 @@
                     <tbody id="goldContributionRows"></tbody>
                   </table>
                 </div>
-                <div class="gold-contribution-cards" id="goldContributionCards"></div>
+                <div
+                  class="gold-contribution-cards"
+                  id="goldContributionCards"
+                ></div>
                 <div class="gold-adjustment-history" id="goldAdjustmentHistory">
                   <div class="panel-title top-gap">
                     <h3>Lịch sử điều chỉnh</h3>
@@ -303,13 +523,28 @@
                       <tbody id="goldContributionAdjustmentRows"></tbody>
                     </table>
                   </div>
-                  <div class="gold-adjustment-cards" id="goldContributionAdjustmentCards"></div>
+                  <div
+                    class="gold-adjustment-cards"
+                    id="goldContributionAdjustmentCards"
+                  ></div>
                 </div>
               </div>
             </section>
             <section class="gold-fund-section">
               <div class="panel-title top-gap gold-section-header">
-                <h2><button class="gold-section-toggle" type="button" data-gold-section-toggle aria-expanded="false">Lịch sử giao dịch vàng<span class="gold-section-chevron" aria-hidden="true"></span></button></h2>
+                <h2>
+                  <button
+                    class="gold-section-toggle"
+                    type="button"
+                    data-gold-section-toggle
+                    aria-expanded="false"
+                  >
+                    Lịch sử giao dịch vàng<span
+                      class="gold-section-chevron"
+                      aria-hidden="true"
+                    ></span>
+                  </button>
+                </h2>
                 <span class="eyebrow" id="goldPurchaseCount">0 giao dịch</span>
               </div>
               <div class="gold-section-content">
@@ -363,30 +598,56 @@
               <article class="gift-summary-card gift-summary-balance">
                 <span class="eyebrow">SỐ DƯ</span>
                 <strong id="giftTotalBalance">0 ₫</strong>
-                <span class="gift-balance-state" id="giftTotalBalanceStatus">Dư</span>
+                <span class="gift-balance-state" id="giftTotalBalanceStatus"
+                  >Dư</span
+                >
               </article>
             </div>
             <div class="gift-content-grid" id="giftLists">
               <section class="gift-subpanel">
                 <div class="gift-list-heading">
                   <h2>
-                    <button class="gift-list-toggle" id="giftIncomeToggle" type="button" aria-expanded="false" aria-controls="giftIncomeContent">
+                    <button
+                      class="gift-list-toggle"
+                      id="giftIncomeToggle"
+                      type="button"
+                      aria-expanded="false"
+                      aria-controls="giftIncomeContent"
+                    >
                       <span class="gift-list-toggle-copy">
-                        <span class="gift-list-toggle-title">Danh sách Thu</span>
+                        <span class="gift-list-toggle-title"
+                          >Danh sách thu</span
+                        >
                       </span>
                       <span class="gift-list-toggle-meta">
                         <span class="eyebrow" id="giftEntryCount">0 khoản</span>
-                        <span class="gift-list-chevron" aria-hidden="true">⌄</span>
+                        <span
+                          class="gift-list-chevron"
+                          aria-hidden="true"
+                        ></span>
                       </span>
                     </button>
                   </h2>
-                  <button class="btn secondary" id="giftAddIncome" type="button" disabled>＋ Thêm khoản Thu</button>
+                  <button
+                    class="btn secondary"
+                    id="giftAddIncome"
+                    type="button"
+                    disabled
+                  >
+                    ＋ Thêm khoản Thu
+                  </button>
                 </div>
                 <div id="giftIncomeContent" hidden>
                   <div class="table-wrap">
                     <table class="gift-table">
                       <thead>
-                        <tr><th>Ngày</th><th>Nội dung</th><th>Loại</th><th>Số tiền</th><th>Thao tác</th></tr>
+                        <tr>
+                          <th>Ngày</th>
+                          <th>Nội dung</th>
+                          <th>Loại</th>
+                          <th>Số tiền</th>
+                          <th>Thao tác</th>
+                        </tr>
                       </thead>
                       <tbody id="giftEntryRows"></tbody>
                     </table>
@@ -396,24 +657,49 @@
               <section class="gift-subpanel">
                 <div class="gift-list-heading">
                   <h2>
-                    <button class="gift-list-toggle" id="giftProductToggle" type="button" aria-expanded="false" aria-controls="giftProductContent">
+                    <button
+                      class="gift-list-toggle"
+                      id="giftProductToggle"
+                      type="button"
+                      aria-expanded="false"
+                      aria-controls="giftProductContent"
+                    >
                       <span class="gift-list-toggle-copy">
-                        <span class="gift-list-toggle-title">Danh sách sản phẩm</span>
-                        <span class="gift-list-total" id="giftProductTotal">Tổng Chi sản phẩm: 0 ₫</span>
+                        <span class="gift-list-toggle-title"
+                          >Danh sách sản phẩm</span
+                        >
                       </span>
                       <span class="gift-list-toggle-meta">
-                        <span class="eyebrow" id="giftProductCount">0 sản phẩm</span>
-                        <span class="gift-list-chevron" aria-hidden="true">⌄</span>
+                        <span class="eyebrow" id="giftProductCount"
+                          >0 sản phẩm</span
+                        >
+                        <span
+                          class="gift-list-chevron"
+                          aria-hidden="true"
+                        ></span>
                       </span>
                     </button>
                   </h2>
-                  <button class="btn secondary" id="giftAddProduct" type="button" disabled>＋ Thêm sản phẩm</button>
+                  <button
+                    class="btn secondary"
+                    id="giftAddProduct"
+                    type="button"
+                    disabled
+                  >
+                    ＋ Thêm sản phẩm
+                  </button>
                 </div>
                 <div id="giftProductContent" hidden>
                   <div class="table-wrap">
                     <table class="gift-table gift-product-table">
                       <thead>
-                        <tr><th>Sản phẩm</th><th>Số lượng</th><th>Đơn giá</th><th>Tạm tính</th><th>Thao tác</th></tr>
+                        <tr>
+                          <th>Sản phẩm</th>
+                          <th>Số lượng</th>
+                          <th>Đơn giá</th>
+                          <th>Tạm tính</th>
+                          <th>Thao tác</th>
+                        </tr>
                       </thead>
                       <tbody id="giftProductRows"></tbody>
                     </table>
@@ -423,43 +709,58 @@
             </div>
           </div>
         </section>
-        <section class="page" id="page-settings">
-          <div class="panel">
-            <div class="panel-title">
-              <div>
-                <h2>Cài đặt</h2>
-                <p>Tùy chỉnh sổ chi tiêu gia đình</p>
-              </div>
-            </div>
-            <div class="settings-grid">
-              <div>
-                <div class="field">
-                  <label>Tên sổ gia đình</label
-                  ><input id="familyName" value="Gia Đình" />
-                </div>
-                <div class="field">
-                  <label>Đơn vị tiền tệ</label
-                  ><select disabled>
-                    <option>VNĐ (₫)</option>
-                  </select>
-                </div>
-                <button class="btn" id="saveSettings">Lưu cài đặt</button>
-              </div>
-              <div>
-                <h3>Dữ liệu đồng bộ</h3>
-                <p class="eyebrow">
-                  Giao dịch và quỹ vàng được đồng bộ qua Firebase Realtime
-                  Database. Dữ liệu cũ trên thiết bị chỉ được tải lên khi bạn
-                  xác nhận sau khi đăng nhập.
-                </p>
-                <button class="btn danger" id="clearAll">
-                  Xóa toàn bộ giao dịch
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
+    </div>
+    <div class="modal-backdrop" id="settingsBackdrop">
+      <div
+        class="modal settings-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settingsModalTitle"
+      >
+        <div class="modal-head">
+          <h2 id="settingsModalTitle">Cài đặt</h2>
+          <button
+            class="close"
+            id="closeSettingsModal"
+            type="button"
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
+        </div>
+        <p class="eyebrow settings-modal-description">
+          Tùy chỉnh sổ chi tiêu gia đình
+        </p>
+        <div class="settings-grid">
+          <div>
+            <div class="field">
+              <label for="familyName">Tên sổ gia đình</label>
+              <input id="familyName" value="Gia Đình" />
+            </div>
+            <div class="field">
+              <label for="settingsCurrency">Đơn vị tiền tệ</label>
+              <select id="settingsCurrency" disabled>
+                <option>VNĐ (₫)</option>
+              </select>
+            </div>
+            <button class="btn" id="saveSettings" type="button">
+              Lưu cài đặt
+            </button>
+          </div>
+          <div>
+            <h3>Dữ liệu đồng bộ</h3>
+            <p class="eyebrow">
+              Giao dịch và quỹ vàng được đồng bộ qua Firebase Realtime
+              Database. Dữ liệu cũ trên thiết bị chỉ được tải lên khi bạn
+              xác nhận sau khi đăng nhập.
+            </p>
+            <button class="btn danger" id="clearAll" type="button">
+              Xóa toàn bộ giao dịch
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="modal-backdrop" id="modalBackdrop">
       <div class="modal">
@@ -540,10 +841,22 @@
       </div>
     </div>
     <div class="modal-backdrop" id="goldTransactionBackdrop">
-      <div class="modal gold-transaction-modal" role="dialog" aria-modal="true" aria-labelledby="goldTransactionTitle">
+      <div
+        class="modal gold-transaction-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="goldTransactionTitle"
+      >
         <div class="modal-head">
           <h2 id="goldTransactionTitle">Ghi nhận giao dịch vàng</h2>
-          <button class="close" id="closeGoldTransactionModal" type="button" aria-label="Đóng">✕</button>
+          <button
+            class="close"
+            id="closeGoldTransactionModal"
+            type="button"
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
         </div>
         <form class="gold-purchase-form" id="goldPurchaseForm">
           <div class="field">
@@ -559,33 +872,76 @@
           </div>
           <div class="field">
             <label for="goldPurchaseQuantity">Số lượng (chỉ) *</label>
-            <input id="goldPurchaseQuantity" type="number" min="0.01" step="0.01" required placeholder="Ví dụ: 0.5" />
+            <input
+              id="goldPurchaseQuantity"
+              type="number"
+              min="0.01"
+              step="0.01"
+              required
+              placeholder="Ví dụ: 0.5"
+            />
           </div>
           <div class="field">
             <label for="goldPurchaseNote">Ghi chú</label>
-            <input id="goldPurchaseNote" maxlength="200" placeholder="Ví dụ: Lấy vàng ra" />
+            <input
+              id="goldPurchaseNote"
+              maxlength="200"
+              placeholder="Ví dụ: Lấy vàng ra"
+            />
           </div>
           <div class="modal-actions">
-            <button class="btn secondary" id="goldPurchaseCancelEdit" type="button">Hủy</button>
-            <button class="btn" id="goldPurchaseSubmit" type="submit" disabled>Lưu giao dịch</button>
+            <button
+              class="btn secondary"
+              id="goldPurchaseCancelEdit"
+              type="button"
+            >
+              Hủy
+            </button>
+            <button class="btn" id="goldPurchaseSubmit" type="submit" disabled>
+              Lưu giao dịch
+            </button>
           </div>
         </form>
       </div>
     </div>
     <div class="modal-backdrop" id="giftModalBackdrop">
-      <div class="modal gift-modal" role="dialog" aria-modal="true" aria-labelledby="giftModalTitle">
+      <div
+        class="modal gift-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="giftModalTitle"
+      >
         <div class="modal-head">
           <h2 id="giftModalTitle">Quà Tết</h2>
-          <button class="close" id="closeGiftModal" type="button" aria-label="Đóng">✕</button>
+          <button
+            class="close"
+            id="closeGiftModal"
+            type="button"
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
         </div>
         <form id="giftModalForm"></form>
       </div>
     </div>
     <div class="modal-backdrop" id="goldAdjustmentBackdrop">
-      <div class="modal gold-adjustment-modal" role="dialog" aria-modal="true" aria-labelledby="goldAdjustmentTitle">
+      <div
+        class="modal gold-adjustment-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="goldAdjustmentTitle"
+      >
         <div class="modal-head">
           <h2 id="goldAdjustmentTitle">Thêm điều chỉnh</h2>
-          <button class="close" id="closeGoldAdjustmentModal" type="button" aria-label="Đóng">✕</button>
+          <button
+            class="close"
+            id="closeGoldAdjustmentModal"
+            type="button"
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
         </div>
         <form class="gold-adjustment-form" id="goldAdjustmentForm">
           <input type="hidden" id="goldAdjustmentContributionId" />
@@ -603,76 +959,168 @@
           </div>
           <div class="field">
             <label for="goldAdjustmentAmount">Số tiền (VNĐ) *</label>
-            <input id="goldAdjustmentAmount" type="number" min="1" step="1" required />
+            <input
+              id="goldAdjustmentAmount"
+              type="number"
+              min="1"
+              step="1"
+              required
+            />
           </div>
           <div class="field span-2">
             <label for="goldAdjustmentNote">Ghi chú *</label>
-            <input id="goldAdjustmentNote" maxlength="200" required placeholder="Ví dụ: Đã lấy ra sử dụng" />
+            <input
+              id="goldAdjustmentNote"
+              maxlength="200"
+              required
+              placeholder="Ví dụ: Đã lấy ra sử dụng"
+            />
           </div>
           <div class="modal-actions span-2">
-            <button class="btn secondary" id="cancelGoldAdjustment" type="button">Hủy</button>
+            <button
+              class="btn secondary"
+              id="cancelGoldAdjustment"
+              type="button"
+            >
+              Hủy
+            </button>
             <button class="btn" type="submit">Lưu điều chỉnh</button>
           </div>
         </form>
       </div>
     </div>
     <div class="modal-backdrop" id="goldMergeBackdrop">
-      <div class="modal gold-merge-modal" role="dialog" aria-modal="true" aria-labelledby="goldMergeTitle">
+      <div
+        class="modal gold-merge-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="goldMergeTitle"
+      >
         <div class="modal-head">
           <h2 id="goldMergeTitle">Gộp đợt tích góp</h2>
-          <button class="close" id="closeGoldMergeModal" type="button" aria-label="Đóng">✕</button>
+          <button
+            class="close"
+            id="closeGoldMergeModal"
+            type="button"
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
         </div>
         <form id="goldMergeForm">
-          <p class="eyebrow gold-merge-hint">Chọn ít nhất 2 đợt tích góp; mỗi đợt chỉ thuộc một nhóm.</p>
-          <div class="gold-merge-month-options" id="goldMergeMonthOptions" role="group" aria-label="Chọn đợt tích góp cần gộp"></div>
+          <p class="eyebrow gold-merge-hint">
+            Chọn ít nhất 2 đợt tích góp; mỗi đợt chỉ thuộc một nhóm.
+          </p>
+          <div
+            class="gold-merge-month-options"
+            id="goldMergeMonthOptions"
+            role="group"
+            aria-label="Chọn đợt tích góp cần gộp"
+          ></div>
           <div class="modal-actions">
-            <button class="btn secondary" id="cancelGoldMerge" type="button">Hủy</button>
+            <button class="btn secondary" id="cancelGoldMerge" type="button">
+              Hủy
+            </button>
             <button class="btn" type="submit">Gộp các đợt đã chọn</button>
           </div>
         </form>
       </div>
     </div>
     <div class="modal-backdrop" id="goldUngroupBackdrop">
-      <div class="modal gold-merge-modal" role="dialog" aria-modal="true" aria-labelledby="goldUngroupTitle">
+      <div
+        class="modal gold-merge-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="goldUngroupTitle"
+      >
         <div class="modal-head">
           <h2 id="goldUngroupTitle">Bỏ gộp nhóm đợt</h2>
-          <button class="close" id="closeGoldUngroupModal" type="button" aria-label="Đóng">✕</button>
+          <button
+            class="close"
+            id="closeGoldUngroupModal"
+            type="button"
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
         </div>
         <form id="goldUngroupForm">
-          <p class="eyebrow">Chọn nhóm đợt muốn bỏ gộp. Dữ liệu từng đợt vẫn được giữ nguyên.</p>
-          <div class="gold-merge-month-options" id="goldUngroupGroupOptions" role="radiogroup" aria-label="Chọn nhóm cần bỏ gộp"></div>
+          <p class="eyebrow">
+            Chọn nhóm đợt muốn bỏ gộp. Dữ liệu từng đợt vẫn được giữ nguyên.
+          </p>
+          <div
+            class="gold-merge-month-options"
+            id="goldUngroupGroupOptions"
+            role="radiogroup"
+            aria-label="Chọn nhóm cần bỏ gộp"
+          ></div>
           <div class="modal-actions">
-            <button class="btn secondary" id="cancelGoldUngroup" type="button">Hủy</button>
+            <button class="btn secondary" id="cancelGoldUngroup" type="button">
+              Hủy
+            </button>
             <button class="btn" type="submit">Bỏ gộp nhóm đã chọn</button>
           </div>
         </form>
       </div>
     </div>
     <div class="modal-backdrop" id="debtPaymentBackdrop">
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="debtPaymentTitle">
+      <div
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="debtPaymentTitle"
+      >
         <div class="modal-head">
           <h2 id="debtPaymentTitle">Ghi nhận xóa nợ</h2>
-          <button class="close" id="closeDebtPaymentModal" type="button" aria-label="Đóng">✕</button>
+          <button
+            class="close"
+            id="closeDebtPaymentModal"
+            type="button"
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
         </div>
         <form id="debtPaymentForm">
-          <p class="eyebrow">Nhập số tiền đã trả để giảm nợ lũy kế từ ngày thanh toán. Khoản này không tính vào thu nhập, chi tiêu hay hạn mức ngày.</p>
+          <p class="eyebrow">
+            Nhập số tiền đã trả để giảm nợ lũy kế từ ngày thanh toán. Khoản này
+            không tính vào thu nhập, chi tiêu hay hạn mức ngày.
+          </p>
           <div class="field">
             <label for="debtPaymentDate">Ngày thanh toán *</label>
             <input id="debtPaymentDate" type="date" required />
           </div>
           <div class="field">
             <label for="debtPaymentAmount">Số tiền đã trả (VNĐ) *</label>
-            <input id="debtPaymentAmount" type="number" min="1" step="1" required placeholder="895000" />
+            <input
+              id="debtPaymentAmount"
+              type="number"
+              min="1"
+              step="1"
+              required
+              placeholder="895000"
+            />
             <div class="eyebrow" id="debtPaymentBalance">Nợ còn lại: 0 ₫</div>
-            <button class="btn secondary" id="fillDebtPaymentAmount" type="button">Điền toàn bộ số nợ</button>
+            <button
+              class="btn secondary"
+              id="fillDebtPaymentAmount"
+              type="button"
+            >
+              Điền toàn bộ số nợ
+            </button>
           </div>
           <div class="field">
             <label for="debtPaymentNote">Ghi chú</label>
-            <input id="debtPaymentNote" placeholder="Ví dụ: Thanh toán nợ tính đến ngày 06/11" />
+            <input
+              id="debtPaymentNote"
+              placeholder="Ví dụ: Thanh toán nợ tính đến ngày 06/11"
+            />
           </div>
           <p class="auth-error" id="debtPaymentError" role="alert" hidden></p>
           <div class="modal-actions">
-            <button type="button" class="btn secondary" id="cancelDebtPayment">Hủy</button>
+            <button type="button" class="btn secondary" id="cancelDebtPayment">
+              Hủy
+            </button>
             <button class="btn" type="submit">Lưu khoản xóa nợ</button>
           </div>
         </form>

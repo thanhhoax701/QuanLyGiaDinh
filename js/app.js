@@ -1404,7 +1404,19 @@ $('closeGoldUngroupModal').addEventListener('click', closeGoldUngroupModal);
 $('goldUngroupBackdrop').addEventListener('click', event => {
   if (event.target === $('goldUngroupBackdrop')) closeGoldUngroupModal();
 });
+function closeSettingsModal() {
+  $('settingsBackdrop').classList.remove('show');
+  $('settingsShortcut').setAttribute('aria-expanded', 'false');
+  $('settingsShortcut').focus();
+}
+$('closeSettingsModal').addEventListener('click', closeSettingsModal);
+$('settingsBackdrop').addEventListener('click', event => {
+  if (event.target === $('settingsBackdrop')) closeSettingsModal();
+});
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && $('settingsBackdrop').classList.contains('show')) {
+    closeSettingsModal();
+  }
   if (event.key === 'Escape' && $('goldTransactionBackdrop').classList.contains('show')) {
     resetGoldPurchaseForm();
   }
