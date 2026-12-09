@@ -115,6 +115,83 @@ function wrapText(context, text, maxWidth, firstPrefix = '', continuationPrefix 
   return lines;
 }
 
+function getAmountTokens(text) {
+  const pattern = /(\d+(?:[.,]\d+)*)(?:\s*(nghìn|ngàn|triệu|đồng|vnd|tr|k|đ|₫))?(?=$|[\s,;:!?)}\]])/giu;
+  const tokens = [];
+  let match;
+  while ((match = pattern.exec(text))) {
+    const unit = (match[2] || '').toLowerCase();
+    const scale = ['nghìn', 'ngàn', 'k'].includes(unit)
+      ? 1000
+      : ['tr', 'triệu'].includes(unit) ? 1000000 : 1;
+    const separators = (match[1].match(/[.,]/g) || []).length;
+    const decimalPart = match[1].match(/[.,](\d+)$/)?.[1];
+    const isScaledDecimal = scale > 1 && separators === 1 && decimalPart?.length <= 2;
+    const value = Number(isScaledDecimal
+      ? match[1].replace(',', '.')
+      : match[1].replace(/[.,]/g, ''));
+    const amount = Math.round(value * scale);
+    if (Number.isSafeInteger(amount) && amount >= 0) {
+      tokens.push({
+        amount,
+        hasUnit: Boolean(unit),
+        index: match.index,
+        end: pattern.lastIndex
+      });
+    }
+  }
+  return tokens;
+}
+
+function multiplyByQuantity(amount, text, end) {
+  const quantityMatch = /^\s*[x×*]\s*(\d+(?:[.,]\d+)*)/i.exec(text.slice(end));
+  if (!quantityMatch) return amount;
+  const quantity = Number(quantityMatch[1].replace(/[.,]/g, ''));
+  const total = amount * quantity;
+  return Number.isSafeInteger(quantity) && quantity > 0 && Number.isSafeInteger(total)
+    ? total
+    : null;
+}
+
+function parseGiftNoteAmount(line) {
+  const tokens = getAmountTokens(line);
+  const equalsIndex = line.lastIndexOf('=');
+  const amountAfterEquals = tokens.filter(token => token.index > equalsIndex).pop();
+  if (equalsIndex !== -1 && amountAfterEquals) return amountAfterEquals.amount;
+
+  const pricedToken = tokens.filter(token => token.hasUnit).pop();
+  if (pricedToken) return multiplyByQuantity(pricedToken.amount, line, pricedToken.end);
+
+  const colonIndex = line.lastIndexOf(':');
+  if (colonIndex === -1) return null;
+  const priceText = line.slice(colonIndex + 1);
+  const quantityExpression = /(.+?)\s*[x×*]\s*(\d+(?:[.,]\d+)*)\s*$/i.exec(priceText);
+  const priceTokens = getAmountTokens(quantityExpression ? quantityExpression[1] : priceText);
+  const priceToken = priceTokens.pop();
+  if (!priceToken) return null;
+  return quantityExpression
+    ? multiplyByQuantity(priceToken.amount, `x ${quantityExpression[2]}`, 0)
+    : priceToken.amount;
+}
+
+export function calculateGiftNotesTotal(notes = '') {
+  const lines = String(notes).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  let total = 0;
+  let pricedCount = 0;
+  lines.forEach(line => {
+    const amount = parseGiftNoteAmount(line);
+    if (amount === null || !Number.isSafeInteger(total + amount)) return;
+    total += amount;
+    pricedCount += 1;
+  });
+  return {
+    total,
+    itemCount: lines.length,
+    pricedCount,
+    unpricedCount: lines.length - pricedCount
+  };
+}
+
 function drawRoundedRect(context, x, y, width, height, radius) {
   context.beginPath();
   context.moveTo(x + radius, y);
@@ -149,12 +226,25 @@ export function exportGiftDrawingImage(drawing) {
   const notes = String(drawing.notes || '').split(/\r?\n/)
     .map(note => note.trim().replace(/^\d+\s*[.)]?\s*/, ''))
     .filter(Boolean);
+  const noteTotal = calculateGiftNotesTotal(drawing.notes);
 
   context.font = '28px Arial, sans-serif';
   const noteLines = notes.flatMap((note, index) =>
     wrapText(context, note, noteTextWidth - context.measureText(`${index + 1}. `).width, `${index + 1}. `, '   ')
   );
-  const contentHeight = Math.max(700, noteLines.length * 44 + notePadding * 2);
+  const totalLabel = noteTotal.unpricedCount ? 'Tạm tính' : 'Tổng tiền giỏ quà';
+  const totalText = `${totalLabel}: ${new Intl.NumberFormat('vi-VN', {
+    style: 'currency',
+    currency: 'VND',
+    maximumFractionDigits: 0
+  }).format(noteTotal.total)}`;
+  context.font = '700 28px Arial, sans-serif';
+  const totalLines = wrapText(context, totalText, noteTextWidth);
+  const totalBlockHeight = totalLines.length * 36 + (noteTotal.unpricedCount ? 46 : 16);
+  const contentHeight = Math.max(
+    700,
+    noteLines.length * 44 + notePadding * 2 + totalBlockHeight + 16
+  );
   image.width = imageWidth;
   image.height = contentTop + contentHeight + margin;
   context.fillStyle = '#fff';
@@ -248,6 +338,28 @@ export function exportGiftDrawingImage(drawing) {
     context.font = '28px Arial, sans-serif';
     context.fillStyle = '#748198';
     context.fillText('Chưa có ghi chú', notesX + notePadding, contentTop + notePadding);
+  }
+
+  const totalTop = contentTop + contentHeight - notePadding - totalBlockHeight;
+  context.beginPath();
+  context.moveTo(notesX + notePadding, totalTop - 12);
+  context.lineTo(notesX + notesWidth - notePadding, totalTop - 12);
+  context.strokeStyle = '#e7edf5';
+  context.lineWidth = 2;
+  context.stroke();
+  context.fillStyle = '#102b4e';
+  context.font = '700 28px Arial, sans-serif';
+  totalLines.forEach((line, index) => {
+    context.fillText(line, notesX + notePadding, totalTop + index * 36);
+  });
+  if (noteTotal.unpricedCount) {
+    context.fillStyle = '#748198';
+    context.font = '20px Arial, sans-serif';
+    context.fillText(
+      `Chưa tính ${noteTotal.unpricedCount} mục chưa có giá.`,
+      notesX + notePadding,
+      totalTop + totalLines.length * 36 + 6
+    );
   }
   return image;
 }

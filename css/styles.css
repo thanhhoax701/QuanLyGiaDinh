@@ -1909,6 +1909,23 @@ td {
   flex-direction: column
 }
 
+.gift-drawing-annotations .field textarea {
+  flex: 1;
+  min-height: 0;
+  resize: none
+}
+
+.gift-drawing-total {
+  flex: 0 0 auto;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35
+}
+
 .gift-drawing-canvas {
   display: block;
   width: 100%;

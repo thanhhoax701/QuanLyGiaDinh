@@ -1,4 +1,4 @@
-import { $, currentMonth, dateKey, clearLegacyLocalData } from './modules/data.js';
+import { $, currentMonth, dateKey, clearLegacyLocalData, money } from './modules/data.js';
 import { observeAuth, login, loginWithGoogle, loginWithGoogleRedirect, completeGoogleRedirect, logout, sendPasswordReset, observeTransactions, writeTransactions, observeGoldPurchases, writeGoldPurchases, observeGoldContributions, writeGoldContributionChanges, removeGoldContribution, observeGiftBaskets, writeGiftBasketChanges, replaceGiftBaskets, observeMergedContributionMonthGroups, writeMergedContributionMonthGroups, observeHouseholdSettings, writeHouseholdSettings } from './modules/firebase.js';
 import { getDailyLimitDebtBalance, renderReports } from './modules/reports.js';
 import { getFilteredTransactions } from './modules/transactions.js';
@@ -7,7 +7,7 @@ import { openModal, closeModal, fillCategories } from './modules/modal.js';
 import { initNavigation } from './modules/navigation.js';
 import { exportMonthlyReport, readTransactionsFile } from './modules/excel.js';
 import { closeGiftForm, openGiftForm, renderGiftLists } from './modules/gifts.js';
-import { createGiftDrawing, exportGiftDrawingImage, isValidGiftDrawing } from './modules/gift-drawing.js';
+import { calculateGiftNotesTotal, createGiftDrawing, exportGiftDrawingImage, isValidGiftDrawing } from './modules/gift-drawing.js';
 
 let transactions = [];
 let goldPurchases = [];
@@ -303,6 +303,13 @@ async function saveGiftList(list, message) {
   }
 }
 
+function updateGiftDrawingTotal() {
+  const { total, unpricedCount } = calculateGiftNotesTotal($('giftDrawingNotes').value);
+  $('giftDrawingTotal').textContent = unpricedCount
+    ? `Tạm tính: ${money(total)} · chưa tính ${unpricedCount} mục thiếu giá`
+    : `Tổng tiền giỏ quà: ${money(total)}`;
+}
+
 function openGiftDrawing() {
   const list = giftBaskets[0];
   if (!list) {
@@ -316,6 +323,7 @@ function openGiftDrawing() {
   }
   $('giftDrawingCaption').value = list.drawing?.title || '';
   $('giftDrawingNotes').value = list.drawing?.notes || '';
+  updateGiftDrawingTotal();
   $('saveGiftDrawing').disabled = !giftBasketsCloudReady;
   $('giftDrawingCanvas').focus();
 }
@@ -1668,6 +1676,7 @@ $('giftDrawPlan').addEventListener('click', openGiftDrawing);
 $('closeGiftDrawing').addEventListener('click', closeGiftDrawing);
 $('cancelGiftDrawing').addEventListener('click', closeGiftDrawing);
 $('exportGiftDrawing').addEventListener('click', exportCurrentGiftDrawing);
+$('giftDrawingNotes').addEventListener('input', updateGiftDrawingTotal);
 $('giftDrawingBackdrop').addEventListener('click', event => {
   if (event.target === $('giftDrawingBackdrop')) closeGiftDrawing();
 });
